@@ -1,0 +1,413 @@
+# 보안 및 권한 설계
+
+Agent Workspace의 보안 및 권한 설계는 **Agent가 행동을 요청하고, Rust Core가 정책을 판정하며, 필요한 경우 사용자가 승인하는 구조**를 기본으로 한다.
+
+{% hint style="info" %}
+**핵심 원칙**
+
+* 로컬 시스템에 영향을 주는 실행은 Tauri / Rust Core의 보안 경계를 통과한다.
+* LLM은 위험도를 최종 판단하지 않는다.
+* Permission, Scope, Risk / Approval을 분리한다.
+* Policy Engine은 deterministic rule 기반으로 동작한다.
+* 승인 가능한 요청(ASK)과 절대 금지 요청(DENY)을 구분한다.
+* Secret 원문은 Workflow, Run, Log, Artifact, Cloud에 저장하지 않는다.
+* Shell 및 로컬 실행은 기본적으로 Workspace Sandbox 안에서 수행한다.
+* 보안 정책의 의미는 Windows와 macOS에서 동일하게 유지하고, 실제 OS별 집행은 Rust Platform Adapter가 담당한다.
+{% endhint %}
+
+#### Security Decision Flow
+
+```mermaid
+flowchart LR
+    LG[LangGraph.js]
+    TG[Rust Tool Gateway]
+    PE[Policy Engine<br/>Capability · Scope · Risk]
+    D{Decision}
+    A[Approval]
+    PA[Platform Security Adapter]
+    W[Windows Sandbox / Executor]
+    M[macOS Sandbox / Executor]
+    X[Blocked]
+
+    LG --> TG --> PE --> D
+    D -->|ALLOW| PA
+    D -->|ASK| A
+    D -->|DENY| X
+    A -->|Approved| PA
+    A -->|Rejected| X
+    PA --> W
+    PA --> M
+```
+
+### Permission Model
+
+권한은 세 단계로 구분한다.
+
+<table><thead><tr><th width="169.921875">단계</th><th>역할</th></tr></thead><tbody><tr><td>Capability</td><td>해당 Tool / Action 자체를 사용할 수 있는가</td></tr><tr><td>Scope</td><td>허용된 대상과 범위 안에서 실행되는가</td></tr><tr><td>Risk / Approval</td><td>이번 실행을 자동 수행해도 되는가</td></tr></tbody></table>
+
+```
+Tool Request
+   ↓
+Capability
+   ↓
+Scope
+   ↓
+Risk / Approval
+   ↓
+ALLOW / ASK / DENY
+```
+
+### Policy Engine
+
+보안 판단은 Rust Core 내부의 deterministic Policy Engine이 담당한다.
+
+Policy Engine은 다음 정보를 기준으로 판정한다.
+
+* Tool Registry
+* Capability
+* Scope
+* Action Risk
+* Target / Resource
+* Runtime Context
+* User / Workflow Policy
+
+결과는 세 종류로 제한한다.
+
+```
+ALLOW
+→ 바로 실행
+
+ASK
+→ 사용자 승인 필요
+
+DENY
+→ 승인 여부와 관계없이 실행 금지
+```
+
+명시적인 Deny Rule은 Allow보다 우선하며, System-level DENY는 사용자 승인으로 우회할 수 없다.
+
+#### Tool Registry
+
+모든 Tool Action은 사전에 Registry에 등록한다.
+
+```
+file.read
+- capability: filesystem.read
+- base_risk: LOW
+
+file.create
+- capability: filesystem.write
+- base_risk: MEDIUM
+
+file.overwrite
+- capability: filesystem.write
+- base_risk: HIGH
+
+file.delete
+- capability: filesystem.delete
+- base_risk: HIGH
+
+shell.execute
+- capability: shell.execute
+- base_risk: HIGH
+```
+
+등록되지 않은 Action은 실행하지 않는다.
+
+### Risk Model
+
+Risk는 Tool 자체에 고정하지 않고 **Action + Scope + Target / Context**를 함께 평가한다.
+
+```
+Base Risk
+   +
+Context Modifier
+   ↓
+Final Risk
+```
+
+<table><thead><tr><th width="109.8125">Risk</th><th width="220.10546875">기본 처리</th><th>예</th></tr></thead><tbody><tr><td>LOW</td><td>자동 실행 가능</td><td>허용된 Workspace 내부 파일 읽기, 상태 조회</td></tr><tr><td>MEDIUM</td><td>정책에 따라 자동 또는 승인</td><td>새 파일 생성, 일반 외부 API 전송</td></tr><tr><td>HIGH</td><td>사용자 승인 필요</td><td>파일 덮어쓰기 / 삭제, Shell, 민감 데이터 외부 전송</td></tr></tbody></table>
+
+Scope 밖 접근이나 시스템 금지 자원은 Risk 상향이 아니라 DENY로 처리할 수 있다.
+
+### HITL과 Tool Approval
+
+Work Step의 HITL Policy와 실제 Tool Approval은 분리한다.
+
+```
+HITL Policy
+= Workflow 수준의 사용자 개입 정책
+
+Tool Approval
+= 특정 위험 행동의 실행 허가
+```
+
+기본 HITL 정책은 Risk-based로 둔다.
+
+승인 범위는 다음 수준을 지원할 수 있다.
+
+```
+이번 1회만 허용
+이번 Run 동안 허용
+이 Workflow에서 허용
+거부
+```
+
+High Risk Action은 지속 허용 범위를 제한하고 기본적으로 1회 승인 중심으로 처리한다.
+
+Approval UI에는 최소 다음 정보를 표시한다.
+
+* Tool
+* Action
+* Target / Resource
+* 요청 이유
+* Risk Level
+* 영향 범위
+
+### Scope Model
+
+Scope는 다음 범주로 구분한다.
+
+```
+Scope
+├─ File System
+├─ Shell
+├─ Browser
+├─ Network
+└─ Secret
+```
+
+<table><thead><tr><th width="135.00390625">Scope</th><th>관리 대상</th></tr></thead><tbody><tr><td>File System</td><td>허용 경로, Read / Write / Delete 범위</td></tr><tr><td>Shell</td><td>실행 가능한 Command, Working Directory</td></tr><tr><td>Browser</td><td>허용 Domain, Action</td></tr><tr><td>Network</td><td>허용 Host, 외부 통신 범위</td></tr><tr><td>Secret</td><td>접근 가능한 Secret Reference</td></tr></tbody></table>
+
+Scope 밖 접근은 기본적으로 DENY한다.
+
+Tool별 상세 Glob, Command Allowlist, Domain Pattern, Scope Schema는 Engineering 단계에서 정의한다.
+
+### Platform Security Enforcement
+
+Policy Engine은 OS와 무관한 공통 정책을 판정한다. Windows와 macOS에서 Policy 의미가 달라지지 않도록 Capability, Scope, Risk, Decision Contract는 공통으로 유지한다.
+
+```
+Tool Request
+   ↓
+Shared Policy Engine
+   ↓
+ALLOW / ASK / DENY
+   ↓
+Platform Security Adapter
+   ├─ Windows Enforcement
+   └─ macOS Enforcement
+```
+
+OS별 차이는 정책 자체가 아니라 집행 구현에서만 허용한다.
+
+* Windows: Windows 권한·파일·프로세스·Sandbox 관련 API를 이용한 집행
+* macOS: macOS 권한·파일·프로세스·Sandbox 관련 API를 이용한 집행
+
+Platform-specific 코드는 Rust Platform Adapter 내부로 제한하고, Tool Registry와 Policy Rule은 공통 정의를 사용한다.
+
+### Secret / API Key
+
+Secret 원문은 일반 DB나 설정 파일에 저장하지 않는다.
+
+```
+Workflow / Provider Config
+        ↓
+secret_ref
+        ↓
+Rust Secret Manager
+        ↓
+Tauri Stronghold
+```
+
+```
+Provider Config
+├─ provider
+├─ model
+└─ secret_ref
+```
+
+Secret 원문은 다음 위치에 저장하지 않는다.
+
+* Workflow Snapshot
+* Run / NodeRun
+* Execution / Security Log
+* Artifact
+* Cloud Sync
+
+Secret 접근은 Secret Scope와 Policy Engine을 통과하며, 로그와 오류 메시지에는 Redaction을 적용한다.
+
+### Sandbox / Shell Isolation
+
+Shell과 로컬 실행은 기본적으로 **Workspace Sandbox** 내부에서 수행한다.
+
+```
+Read Only
+→ 읽기 중심
+
+Workspace Write
+→ 지정 Workspace 내부 읽기 / 쓰기
+→ MVP 기본
+
+Full Access
+→ 제한 완화
+→ 확장 범위
+```
+
+기본 정책:
+
+```
+Workspace 내부 Read
+→ 허용 가능
+
+Workspace 내부 Write
+→ 정책에 따라 허용
+
+Delete / Overwrite
+→ Approval
+
+Workspace 밖 Write
+→ DENY 또는 Scope 확장
+```
+
+Command Allowlist만으로는 충분하지 않으므로 File / Network Sandbox를 함께 적용한다.
+
+### Security Audit Log
+
+일반 실행 로그와 보안 이벤트를 분리한다.
+
+```
+Execution Log
+= Workflow 실행 흐름
+
+Security Audit Log
+= 권한 요청 / 정책 판단 / 승인 결과
+```
+
+```
+SecurityEvent
+├─ timestamp
+├─ run_id
+├─ node_run_id
+├─ tool_id
+├─ action
+├─ target / resource
+├─ policy_decision
+├─ risk_level
+├─ approval_result
+└─ reason_code
+```
+
+Secret 원문, 파일 전체 내용, 민감 Request Body는 Security Audit Log에 기록하지 않는다.
+
+### Security Policy Layer
+
+정책은 계층적으로 적용한다.
+
+```
+System Policy
+   ↓
+User / Workspace Policy
+   ↓
+Workflow / Step Policy
+```
+
+<table><thead><tr><th width="230.296875">계층</th><th>역할</th></tr></thead><tbody><tr><td>System Policy</td><td>앱이 절대 넘지 못하는 강제 보안 규칙</td></tr><tr><td>User / Workspace Policy</td><td>사용자의 기본 권한과 Workspace 범위</td></tr><tr><td>Workflow / Step Policy</td><td>특정 Workflow / Step의 HITL 및 Tool 제한</td></tr></tbody></table>
+
+하위 정책은 상위 정책을 완화할 수 없고 더 엄격하게만 만들 수 있다.
+
+향후 Team / Organization 기능에서는 Organization Policy를 상위 계층으로 확장할 수 있다.
+
+### Network / External Data Policy
+
+Network 접근 권한과 데이터 외부 전송 권한을 분리한다.
+
+```
+Network Request
+   ↓
+Destination Check
+   ↓
+Data Classification
+   ↓
+Scope / Policy
+   ↓
+Risk Evaluation
+   ↓
+ALLOW / ASK / DENY
+```
+
+초기 데이터 분류:
+
+```
+PUBLIC
+INTERNAL
+SENSITIVE
+SECRET
+```
+
+<table><thead><tr><th width="149.55078125">Data Class</th><th>기본 처리</th></tr></thead><tbody><tr><td>PUBLIC</td><td>허용 가능</td></tr><tr><td>INTERNAL</td><td>정책에 따라 허용</td></tr><tr><td>SENSITIVE</td><td>Approval 필요</td></tr><tr><td>SECRET</td><td>외부 전송 금지</td></tr></tbody></table>
+
+Provider 호출도 외부 데이터 전송으로 간주하므로 Outbound Policy 적용 대상이다.
+
+### Security Failure Handling
+
+```
+ALLOW
+→ 실행
+
+ASK
+→ NodeRun = WAITING_APPROVAL
+
+사용자 승인
+→ 실행 계속
+
+사용자 거부
+→ 해당 Tool Call 중단
+
+DENY
+→ 즉시 차단
+```
+
+보안 차단은 해당 NodeRun에서 처리하고 이후 Dependency를 평가한다. 선행 결과 일부만으로 계속 실행하는 선택은 후속 Step에 `Partial Input`이 허용된 경우에만 제공하며, 그렇지 않으면 해당 후속 Step은 `BLOCKED`로 처리한다.
+
+```
+Security Block
+   ↓
+NodeRun 중지
+   ↓
+후속 Dependency 확인
+   ↓
+사용자 선택
+├─ Retry
+├─ Workflow 수정
+├─ Scope 수정 후 재시도
+└─ Partial Input 허용 시 가능한 결과로 계속
+```
+
+`SECURITY_BLOCKED`, `DENIED_BY_USER` 같은 값은 내부 Reason Code로 관리하고, UI에서는 기존 `Attention` 또는 `Failed` 상태와 사유를 표시한다.
+
+### MVP / Expansion Boundary
+
+#### MVP
+
+* Rust Custom Policy Engine
+* Tool Registry
+* Capability / Scope / Risk 분리
+* ALLOW / ASK / DENY Decision
+* Risk-based Approval
+* Workspace Sandbox
+* Tauri Stronghold + Secret Reference
+* Security Audit Log
+* Network / External Data Policy 기본 구조
+* Windows / macOS Platform Security Adapter
+
+#### Expansion
+
+* Tool별 상세 Scope Rule Set
+* Organization Policy
+* External Policy Engine / Policy Language
+* Full Access Sandbox Mode
+* 고급 Data Classification
+* Cloud Policy Sync
+
+조직별 세부 권한과 정책 규모가 커지는 시점에는 외부 Authorization Policy Engine 도입을 검토할 수 있다.

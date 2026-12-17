@@ -1,0 +1,294 @@
+# 구현 구조
+
+Agent Workspace의 구현 구조는 **Core UX / System Design에서 확정된 제품 모델을 실제 코드와 Runtime에 매핑하는 Engineering 구조**를 정의한다. Canonical Workflow, Run / NodeRun / Attempt, Adapter, Rust Security Boundary의 의미는 상위 문서 결정을 그대로 사용하고 이 문서에서는 구현 경계와 모듈 책임만 구체화한다.
+
+{% hint style="info" %}
+**구현 원칙**
+
+* 하나의 Monorepo에서 React UI, Node.js Runtime Sidecar, Rust Core를 관리한다.
+* UI, Runtime, Rust Core는 서로의 내부 구현에 직접 의존하지 않고 Schema / Contract를 통해 연결한다.
+* Canonical Workflow Schema는 제품 Workflow의 Source of Truth다.
+* LangGraph.js 내부 Graph / State는 Runtime 구현 세부사항으로 한정한다.
+* Windows와 macOS의 차이는 Platform Adapter 내부로 제한한다.
+{% endhint %}
+
+## Repository / Module 구조
+
+```
+agent-workspace/
+├─ apps/
+│  ├─ desktop/
+│  │  ├─ src/
+│  │  │  ├─ app/
+│  │  │  ├─ features/
+│  │  │  ├─ components/
+│  │  │  ├─ stores/
+│  │  │  ├─ lib/
+│  │  │  └─ platform/
+│  │  │     ├─ windows/
+│  │  │     └─ macos/
+│  │  └─ src-tauri/
+│  │     └─ src/
+│  │        ├─ commands/
+│  │        ├─ sidecar/
+│  │        ├─ tools/
+│  │        ├─ policy/
+│  │        ├─ persistence/
+│  │        ├─ secrets/
+│  │        ├─ events/
+│  │        └─ platform/
+│  │           ├─ windows/
+│  │           └─ macos/
+│  └─ runtime-sidecar/
+│     └─ src/
+│        ├─ compiler/
+│        ├─ runtime/
+│        ├─ providers/
+│        ├─ tools/
+│        ├─ ipc/
+│        └─ checkpoints/
+├─ packages/
+│  ├─ workflow-schema/
+│  ├─ ipc-contracts/
+│  └─ shared-types/
+├─ tests/
+│  ├─ contract/
+│  ├─ integration/
+│  └─ e2e/
+└─ scripts/
+```
+
+pnpm Workspace 기반 Monorepo를 사용한다. `apps/desktop/src`는 React UI, `src-tauri`는 Rust Desktop Backend, `runtime-sidecar`는 Node.js + LangGraph.js Runtime을 담당한다.
+
+## Process Boundary
+
+```
+React WebView
+   ↕ Tauri Command / Channel
+Rust Core
+   ↕ persistent stdin/stdout + NDJSON
+Node.js Runtime Sidecar
+```
+
+* React → Rust 요청/응답: Tauri Command
+* Rust → React Runtime 상태: Tauri Channel
+* Rust ↔ Sidecar: persistent stdin/stdout + NDJSON
+* React와 Sidecar는 직접 통신하지 않는다.
+* Message Contract와 Transport 구현은 분리하여 추후 Local Socket으로 교체 가능하게 한다.
+
+Rust Core는 Desktop Backend 진입점이자 Local Security / Execution Boundary다.
+
+## Workflow Compile / Runtime Pipeline
+
+```
+Run Request
+   ↓
+Run Snapshot
+   ↓
+Canonical Schema Validation
+   ↓
+Workflow Compiler
+   ↓
+LangGraph StateGraph
+   ↓
+Compiled Workflow
+   ↓
+Runtime Executor
+```
+
+### Workflow Compiler
+
+Compiler는 Canonical Workflow를 실행 가능한 LangGraph Graph로 변환한다.
+
+* Input / Work Step / Output Node 변환
+* Edge / Dependency 변환
+* Fan-out / Fan-in 구성
+* Node 실행 함수 Binding
+* Graph Compile
+
+Compiler는 Provider 호출, Tool 실행, DB 저장, UI Event 전달을 직접 담당하지 않는다.
+
+Run은 현재 편집 중인 Workflow가 아니라 **Run Snapshot**을 기준으로 Compile한다.
+
+## Runtime Components
+
+```
+Runtime Executor
+├─ Workflow Compiler
+├─ Dependency / Ready Resolver
+├─ Runtime Event Mapper
+├─ Provider Adapter
+├─ Tool Adapter
+├─ Checkpoint Adapter
+└─ Scheduler
+```
+
+LangGraph 내부 Event와 State를 제품 Domain 상태로 그대로 노출하지 않는다. Runtime Event Mapper가 공통 Runtime Event로 변환하고 Run / NodeRun / Attempt가 제품 실행 상태의 Source of Truth가 된다.
+
+## Runtime Event
+
+Runtime Event는 두 종류로 구분한다.
+
+```
+Persistent Event
+→ 실행 이력·복구·감사에 필요한 Event
+
+Transient Event
+→ Progress / Streaming 등 UI 표시 전용 Event
+```
+
+Persistent Event는 Run 단위 `sequence`를 사용해 순서를 보존한다. Content Delta, Token Stream, 세부 Progress와 같은 고빈도 Event는 기본적으로 DB에 영속화하지 않고 Tauri Channel을 통해 UI에 전달한다.
+
+## Persistence
+
+SQLite는 구조화된 상태와 메타데이터를 저장하고 실제 Artifact와 대용량 데이터는 Local File Storage에 저장한다.
+
+### SQLite
+
+```
+workflows
+runs
+node_runs
+attempts
+checkpoints
+artifacts
+sources
+execution_events
+security_events
+settings
+```
+
+Workflow Definition과 Run Snapshot은 Canonical JSON 중심으로 저장한다.
+
+```
+workflows.definition_json
+runs.run_input_json
+runs.run_snapshot_json
+```
+
+Run / NodeRun / Attempt / Event는 조회와 상태 추적이 필요한 실행 데이터이므로 별도 Record로 관리한다.
+
+### Local File Storage
+
+```
+AgentWorkspaceData/
+├─ artifacts/{run_id}/
+├─ imports/
+├─ temp/
+└─ logs/
+```
+
+Artifact 실제 파일은 SQLite BLOB으로 저장하지 않고 File Storage에 두며 DB에는 Metadata와 Storage Path를 저장한다.
+
+## Checkpoint Adapter
+
+LangGraph Checkpoint 저장은 Runtime 내부 DB에 직접 기록하지 않는다.
+
+```
+LangGraph.js
+   ↓
+Checkpoint Adapter
+   ↓ IPC
+Rust Persistence Service
+   ↓
+SQLite
+```
+
+Checkpoint는 Resume / Crash Recovery를 위한 Runtime Persistence다. Run Snapshot과 역할을 분리한다.
+
+## Tool Interface
+
+Runtime은 Tool 구현 방식과 무관한 공통 Contract를 사용한다.
+
+```
+Tool Request
+   ↓
+Tool Registry
+   ├─ Local → Rust Tool Gateway
+   ├─ MCP → MCP Adapter
+   └─ Remote → API Adapter
+```
+
+Local Tool은 Rust Core의 Policy / Scope / Approval을 반드시 통과한다. Runtime은 Rust 내부 File / Shell / Process 구현을 직접 참조하지 않는다.
+
+Tool Contract는 Request ID, Run / NodeRun Context, Tool ID, Input, Result, Error, Metadata를 중심으로 구성하고 Zod / serde 경계 검증을 적용한다.
+
+## Provider Adapter
+
+```
+LangGraph Runtime
+   ↓
+Provider Adapter
+   ├─ OpenAI
+   ├─ Anthropic
+   ├─ Gemini
+   └─ Other / Local
+```
+
+Provider별 SDK Request / Response와 Streaming Event는 Adapter 내부에서 공통 Provider Contract로 정규화한다.
+
+Provider 호출은 Node.js Sidecar에서 수행하며 API Key 원문은 영구 저장하지 않는다.
+
+```
+Provider Adapter
+   ↓ secret_ref
+Rust Secret Manager
+   ↓
+Tauri Stronghold
+```
+
+Workflow / Run / Checkpoint / Log에는 `secret_ref`만 유지한다.
+
+## Scheduler / Concurrency
+
+Scheduler는 Node.js Sidecar 내부에서 동작한다. 별도 Message Queue나 분산 Scheduler는 MVP에 두지 않는다.
+
+```
+Dependency 완료
+   ↓
+Ready Queue
+   ↓
+Concurrency Slot
+   ↓
+Node 실행
+```
+
+기본 정책:
+
+* Ready Queue는 MVP에서 FIFO
+* Dependency가 없는 Node는 병렬 실행
+* 초기 안전 기본값은 동시 Run 2개, Run당 Work Step 4개
+* Provider별 Concurrency / Rate Limit은 Adapter 단위로 별도 제어
+* WAITING\_APPROVAL 상태는 실행 Slot을 점유하지 않는다.
+* Mutating Local Tool은 Workspace / Resource 충돌을 확인하고 필요 시 직렬화한다.
+* Pause는 신규 Dispatch를 중단하고, Cancel은 가능한 Provider / Tool에 Best-effort Abort를 전달한다.
+
+동시 실행 수는 제품 고정 규칙이 아니라 설정 가능한 Runtime 기본값으로 둔다.
+
+## Platform Adapter
+
+MVP 공식 지원 Platform은 Windows와 macOS다.
+
+```
+Shared Application / Runtime
+        ↓
+Platform Interface
+   ┌────┴─────┐
+Windows     macOS
+```
+
+### UI Platform Adapter
+
+* Window Chrome
+* Keyboard Shortcut
+* Native Menu / Context Menu
+* Desktop-specific Interaction
+
+### Rust Platform Adapter
+
+* File / Process / OS API
+* Local Executor
+* Sandbox Enforcement
+* Native Integration
+
+공통 Feature, Canonical Workflow, Runtime, Policy Rule에는 OS 분기를 넣지 않는다. Linux는 향후 Platform Adapter 추가로 확장 가능한 구조만 유지한다.
