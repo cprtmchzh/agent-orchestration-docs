@@ -36,7 +36,7 @@ Agent Workspace는 Workflow Runtime, Local Tool, Security, Cross-platform, Cloud
 
 #### Runtime Integration
 
-React, Rust Core, Node.js Sidecar, LangGraph.js Runtime, Persistence가 여러 경계를 통해 연결되므로 후반에 통합할 경우 구조적 재작업 가능성이 높다.
+React, Rust Core, Node.js Sidecar, Workflow Runtime(DAG Scheduler), Persistence가 여러 경계를 통해 연결되므로 후반에 통합할 경우 구조적 재작업 가능성이 높다.
 
 따라서 Phase 1부터 최소 End-to-End Path를 구성하고 Contract Test를 우선한다.
 

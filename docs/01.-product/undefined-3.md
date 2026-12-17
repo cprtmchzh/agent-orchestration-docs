@@ -215,6 +215,7 @@ flowchart LR
 * `! Attention`
 * `× Failed`
 * `– Skipped`
+* `⊘ Cancelled`
 
 #### Approval과 오류 처리
 

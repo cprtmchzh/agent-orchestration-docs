@@ -64,7 +64,7 @@ Contract Test에서는 Schema, Event Type, Error Type, Serialization / Deseriali
 
 여러 Module이 결합된 실제 실행 경로를 검증한다.
 
-* Workflow Compiler → LangGraph Runtime
+* Canonical Workflow 검증 → DAG Scheduler Runtime
 * Runtime → Provider
 * Runtime → Rust Tool Gateway
 * Runtime → Persistence
@@ -109,7 +109,7 @@ Runtime 검증은 단순한 정상 실행보다 **실패·중단·병렬 실행�
 
 > 병렬 실행 중 하나의 Work Step이 실패하더라도 독립 Branch는 정상적으로 실행되고, 실패 Step을 Retry한 뒤 의존 관계가 충족되면 후속 Fan-in이 정상적으로 이어져야 한다.
 
-Retry는 기존 NodeRun을 덮어쓰지 않고 새로운 Attempt로 기록되는지, Partial Re-run은 이전 Run을 변경하지 않고 새로운 Run과 재사용 관계를 생성하는지 확인한다.
+자동 Retry는 동일 NodeRun에 새로운 Attempt로 기록되는지, 사용자 Retry·Resume·Partial Re-run은 이전 Run을 변경하지 않고 새로운 Run과 재사용 관계를 생성하며 Attempt 순번(`sequence`)을 이어가는지 확인한다.
 
 ***
 

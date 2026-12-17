@@ -8,7 +8,7 @@ Agent Workspace는 **Local-first Desktop Application**을 기준으로 기술 �
 * Desktop Framework는 Tauri 2를 사용한다.
 * MVP 공식 Desktop Platform은 **Windows와 macOS**로 한정하고 Linux는 확장 범위로 둔다.
 * UI는 React + TypeScript로 구성한다.
-* Workflow Runtime은 LangGraph.js를 사용한다.
+* Workflow Runtime은 TypeScript 기반 자체 DAG Scheduler를 사용한다.
 * Local Execution과 Security Boundary는 Rust Core가 담당한다.
 * 구조화 데이터는 SQLite, 실제 파일과 대용량 데이터는 Local File Storage에 저장한다.
 * Provider와 Tool은 Adapter 계층으로 추상화한다.
@@ -17,7 +17,7 @@ Agent Workspace는 **Local-first Desktop Application**을 기준으로 기술 �
 
 #### Core Stack
 
-<table><thead><tr><th width="210.421875">영역</th><th width="170.3984375">기술</th><th>역할</th></tr></thead><tbody><tr><td>Desktop Framework</td><td>Tauri 2</td><td>Windows / macOS Desktop Shell, Rust Core, Capability / Scope</td></tr><tr><td>Frontend</td><td>React</td><td>Desktop UI, Workflow Editor, Run / Result 화면</td></tr><tr><td>Language</td><td>TypeScript</td><td>Frontend 및 Node.js Runtime Sidecar / Application 계층</td></tr><tr><td>Local Core</td><td>Rust</td><td>Local Tool Gateway, Policy, Local Execution, Persistence Boundary</td></tr><tr><td>Platform Abstraction</td><td>UI / Rust Platform Adapter</td><td>Windows / macOS Desktop UX 및 OS Integration 분리</td></tr><tr><td>Workflow Runtime Host</td><td>Node.js Sidecar</td><td>UI와 분리된 장기 실행 Runtime Process</td></tr><tr><td>Workflow Runtime</td><td>LangGraph.js</td><td>Graph 실행, Dependency, Parallel, Retry, Checkpoint, HITL</td></tr><tr><td>Local DB</td><td>SQLite</td><td>Workflow / Run / NodeRun / Attempt 및 메타데이터 저장</td></tr><tr><td>File Storage</td><td>Local File System</td><td>Artifact, Import File, Large Output, Log</td></tr><tr><td>Secret Storage</td><td>Tauri Stronghold</td><td>API Key / Secret 로컬 암호화 저장</td></tr><tr><td>External Tool Interface</td><td>MCP / API Adapter</td><td>외부 Tool 및 Service 연결</td></tr></tbody></table>
+<table><thead><tr><th width="210.421875">영역</th><th width="170.3984375">기술</th><th>역할</th></tr></thead><tbody><tr><td>Desktop Framework</td><td>Tauri 2</td><td>Windows / macOS Desktop Shell, Rust Core, Capability / Scope</td></tr><tr><td>Frontend</td><td>React</td><td>Desktop UI, Workflow Editor, Run / Result 화면</td></tr><tr><td>Language</td><td>TypeScript</td><td>Frontend 및 Node.js Runtime Sidecar / Application 계층</td></tr><tr><td>Local Core</td><td>Rust</td><td>Local Tool Gateway, Policy, Local Execution, Persistence Boundary</td></tr><tr><td>Platform Abstraction</td><td>UI / Rust Platform Adapter</td><td>Windows / macOS Desktop UX 및 OS Integration 분리</td></tr><tr><td>Workflow Runtime Host</td><td>Node.js Sidecar</td><td>UI와 분리된 장기 실행 Runtime Process</td></tr><tr><td>Workflow Runtime</td><td>Custom DAG Scheduler (TypeScript)</td><td>Graph 실행, Dependency, Parallel, 실패 격리, Retry, Checkpoint, HITL</td></tr><tr><td>Local DB</td><td>SQLite</td><td>Workflow / Run / NodeRun / Attempt 및 메타데이터 저장</td></tr><tr><td>File Storage</td><td>Local File System</td><td>Artifact, Import File, Large Output, Log</td></tr><tr><td>Secret Storage</td><td>Tauri Stronghold</td><td>API Key / Secret 로컬 암호화 저장</td></tr><tr><td>External Tool Interface</td><td>MCP / API Adapter</td><td>외부 Tool 및 Service 연결</td></tr></tbody></table>
 
 #### Desktop Framework
 
@@ -67,9 +67,9 @@ Frontend는 Local File System이나 Shell을 직접 실행하지 않는다. 공�
 
 #### Workflow Runtime
 
-**LangGraph.js**
+**Custom DAG Scheduler (Node.js / TypeScript)**
 
-메인 Workflow Runtime은 **LangGraph.js**를 사용한다.
+메인 Workflow Runtime은 TypeScript로 직접 구현한 DAG Scheduler를 사용한다. (기존 `LangGraph.js`는 superstep 장벽과 예외 시 형제 중단 문제로 메인 실행기에서 제외)
 
 주요 책임:
 
@@ -87,12 +87,12 @@ Frontend는 Local File System이나 Shell을 직접 실행하지 않는다. 공�
 ```
 Canonical Workflow Schema
         ↓
-Compiler / Adapter
+Workflow Validator
         ↓
-LangGraph.js Runtime
+DAG Scheduler Runtime
 ```
 
-제품의 Canonical Workflow Schema는 LangGraph 내부 표현과 분리해 저장한다.
+제품의 Canonical Workflow Schema는 실행기 내부 표현과 분리해 저장한다.
 
 OpenAI Agents SDK와 같은 별도 Agent Runtime은 메인 Runtime 위에 중첩하지 않는다.
 
@@ -249,7 +249,7 @@ Shared Stack
 ├─ React + TypeScript
 ├─ Tauri 2
 ├─ Node.js Sidecar
-├─ LangGraph.js
+├─ Custom DAG Scheduler Runtime
 ├─ Canonical Workflow Schema
 └─ Rust Core
       ↓
@@ -299,7 +299,7 @@ Sidecar 트래픽이나 기능 복잡도가 증가하면 IPC Transport를 Local 
 Provider API 호출은 Node.js Sidecar의 Provider Adapter에서 수행한다.
 
 ```
-LangGraph.js
+Custom DAG Scheduler Runtime
    ↓
 Provider Adapter
    ↓
@@ -328,7 +328,7 @@ Provider API
 * React + TypeScript
 * Rust Core
 * Node.js Runtime Sidecar
-* LangGraph.js
+* Custom DAG Scheduler Runtime
 * SQLite
 * Local File Storage
 * Tauri Stronghold

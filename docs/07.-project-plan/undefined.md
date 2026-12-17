@@ -51,7 +51,7 @@ PoC는 전체 개발 기간에 동일한 비중으로 수행하지 않는다.
 * Tauri + React + Rust 기본 실행 구조
 * Node.js Runtime Sidecar
 * Rust ↔ Sidecar IPC
-* Canonical Workflow → LangGraph.js Compiler
+* Canonical Workflow 검증 → 자체 DAG Scheduler 실행기
 * Fan-out / Fan-in / Parallel Execution
 * Provider / Tool Adapter
 * SQLite Persistence 및 Checkpoint

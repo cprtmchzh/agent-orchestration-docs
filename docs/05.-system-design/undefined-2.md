@@ -5,7 +5,7 @@ Agent Workspace의 데이터 / 인터페이스 설계는 **제품 독립적인 W
 {% hint style="info" %}
 **핵심 원칙**
 
-* Workflow 정의는 LangGraph 내부 구조와 분리된 Canonical Schema로 관리한다.
+* Workflow 정의는 특정 실행기 내부 구조와 분리된 Canonical Schema로 관리한다.
 * Run / NodeRun / Attempt는 Workflow 정의와 독립된 실행 데이터로 저장한다.
 * SQLite는 구조화된 상태와 메타데이터의 기본 Source of Truth로 사용한다.
 * 실제 파일과 대용량 데이터는 Local File Storage에 저장한다.
@@ -18,7 +18,7 @@ Agent Workspace의 데이터 / 인터페이스 설계는 **제품 독립적인 W
 ```mermaid
 flowchart TD
     CW[Canonical Workflow Schema]
-    LG[LangGraph.js Runtime]
+    WR[Node.js Workflow Runtime]
     PA[Provider Adapter]
     TA[Tool Adapter]
     PEA[Persistence Adapter]
@@ -29,10 +29,10 @@ flowchart TD
     RT[Remote Tools - MCP / API]
     CLOUD[Central Cloud - Expansion]
 
-    CW --> LG
-    LG --> PA
-    LG --> TA
-    LG --> PEA
+    CW --> WR
+    WR --> PA
+    WR --> TA
+    WR --> PEA
     PA --> MP
     TA --> RT
     TA --> RC
@@ -113,14 +113,14 @@ Edge
 └─ dependency
 ```
 
-Workflow Schema에는 실행 상태나 LangGraph 내부 구현 필드를 포함하지 않는다.
+Workflow Schema에는 실행 상태나 실행기 내부 구현 필드를 포함하지 않는다.
 
 ```
 Canonical Workflow
         ↓
-Workflow Compiler / Adapter
+Workflow Validator
         ↓
-LangGraph.js Executable Graph
+DAG Scheduler / Runtime Executor
 ```
 
 ### Run Data
@@ -154,7 +154,7 @@ Run
 └─ sources[]
 ```
 
-`parent_run_id`는 Partial Re-run에서 원본 Run을 추적할 때 사용한다.
+`parent_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행에서 원본 Run을 추적할 때 사용한다.
 
 #### NodeRun
 
@@ -174,7 +174,7 @@ NodeRun
 └─ completed_at
 ```
 
-`reused_from_node_run_id`는 Partial Re-run에서 이전 결과의 출처를 추적한다.
+`reused_from_node_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행에서 이전 결과의 출처를 추적한다.
 
 #### Attempt
 
@@ -190,7 +190,7 @@ Attempt
 └─ execution_metadata
 ```
 
-Retry 시 이전 Attempt를 덮어쓰지 않는다.
+Retry 시 이전 Attempt와 원본 Run을 덮어쓰지 않는다. 같은 Run 내 자동 Retry·재실행은 동일 NodeRun에 새 Attempt를 추가하며, 사용자 Retry·Resume으로 생성된 새 Run에서 다시 실행하는 노드의 `sequence`는 원본 기록의 마지막 번호 다음부터 이어 센다.
 
 ### Local Persistence
 
@@ -219,7 +219,7 @@ SQLite
 └─ provider / tool metadata
 ```
 
-LangGraph.js의 실행 상태와 Checkpoint 저장도 Persistence Adapter를 통해 Tauri / Rust Core의 로컬 저장 경계를 거쳐 처리한다. 구조화된 Execution Event와 Security Audit Event는 SQLite에 저장하고, 대용량 stdout / stderr와 상세 파일 로그는 Local File Storage로 분리할 수 있다.
+Workflow Runtime의 실행 상태와 Checkpoint 저장도 Persistence Adapter를 통해 Tauri / Rust Core의 로컬 저장 경계를 거쳐 처리한다. 구조화된 Execution Event와 Security Audit Event는 SQLite에 저장하고, 대용량 stdout / stderr와 상세 파일 로그는 Local File Storage로 분리할 수 있다.
 
 #### Local File Storage
 
@@ -322,7 +322,7 @@ ToolResult
 Runtime은 DB와 파일 시스템에 직접 접근하지 않고 Persistence Adapter를 사용한다.
 
 ```
-LangGraph.js
+Node.js Workflow Runtime
    ↓
 Persistence Adapter
    ↓

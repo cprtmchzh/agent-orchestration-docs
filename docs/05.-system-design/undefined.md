@@ -6,8 +6,8 @@ Agent Workspace는 **Local-first Desktop Architecture**를 기본으로 한다. 
 **핵심 원칙**
 
 * Desktop Runtime은 Cloud 연결 없이도 핵심 Workflow를 실행할 수 있어야 한다.
-* 제품의 Workflow 정의는 LangGraph 내부 구조와 분리된 Canonical Workflow Schema로 관리한다.
-* LangGraph.js는 Workflow Orchestration과 Agent Runtime을 담당한다.
+* 제품의 Workflow 정의는 특정 실행기 내부 구조와 분리된 Canonical Workflow Schema로 관리한다.
+* 자체 DAG Scheduler 기반의 Node.js Workflow Runtime이 Workflow Orchestration과 Agent 실행을 담당한다.
 * Tauri / Rust Core는 로컬 시스템 접근과 보안 경계를 담당한다.
 * MVP 공식 Desktop Platform은 **Windows와 macOS**로 한정한다.
 * 공통 Application / Runtime 구조는 공유하고, OS 종속 Desktop UX와 Local Execution은 **Platform Adapter**로 분리한다.
@@ -61,18 +61,18 @@ Workflow 정의는 특정 Runtime 구현에 종속되지 않는 제품 자체 Sc
 ```
 Canonical Workflow
         ↓
-Workflow Compiler / Adapter
+Workflow Validator
         ↓
-LangGraph.js Executable Graph
+DAG Scheduler / Runtime Executor
 ```
 
 Workflow에는 Input / Work Step / Output Node와 Edge, 실행 설정을 포함한다.
 
-LangGraph 내부 State, Checkpoint Namespace 등 Runtime 구현 세부정보는 Canonical Schema에 포함하지 않는다.
+실행기 내부 State, 스케줄링 큐 등 Runtime 구현 세부정보는 Canonical Schema에 포함하지 않는다.
 
-### LangGraph.js Runtime
+### Node.js Workflow Runtime (DAG Scheduler)
 
-LangGraph.js는 Agent Workspace의 메인 Workflow Runtime이다.
+자체 DAG Scheduler 기반의 Node.js Runtime이 Agent Workspace의 메인 Workflow Runtime이다.
 
 주요 책임:
 
@@ -101,7 +101,7 @@ Provider Adapter
 └─ Other / Local Provider
 ```
 
-Workflow와 LangGraph Runtime은 Provider별 SDK 세부 구현에 직접 의존하지 않는다.
+Workflow와 Workflow Runtime은 Provider별 SDK 세부 구현에 직접 의존하지 않는다.
 
 ### Tool Adapter
 
@@ -136,7 +136,7 @@ Tauri / Rust Core는 Desktop의 **Local Execution Boundary이자 Security Bounda
 * Local Persistence access
 
 ```
-LangGraph.js
+Node.js Workflow Runtime (DAG Scheduler)
    ├─ Tool Request
    │    ↓
    │  Rust Tool Gateway
@@ -162,7 +162,7 @@ MVP의 공식 지원 Desktop Platform은 **Windows와 macOS**다. Linux는 향�
 Shared Product / Runtime
 ├─ React + TypeScript UI
 ├─ Canonical Workflow Schema
-├─ Node.js + LangGraph.js Runtime
+├─ Node.js Workflow Runtime (DAG Scheduler)
 ├─ Provider / Tool Adapter
 └─ Rust Policy / Persistence
           ↓
@@ -208,28 +208,28 @@ sequenceDiagram
     participant U as User
     participant UI as React UI
     participant APP as Application Layer
-    participant LG as LangGraph.js
+    participant RT as Node.js Workflow Runtime (DAG Scheduler)
     participant AD as Provider / Tool Adapter
     participant RC as Rust Core
     participant OS as Local System
 
     U->>UI: Run Workflow
     UI->>APP: Run Request
-    APP->>LG: Compile & Execute
-    LG->>AD: Model / Tool Request
+    APP->>RT: Validate & Execute
+    RT->>AD: Model / Tool Request
 
     alt Remote Provider / API
-        AD-->>LG: Remote Result
+        AD-->>RT: Remote Result
     else Local Tool
         AD->>RC: Tool Request
         RC->>RC: Policy / Scope / Approval
         RC->>OS: Execute
         OS-->>RC: Result
         RC-->>AD: Tool Result
-        AD-->>LG: Result
+        AD-->>RT: Result
     end
 
-    LG-->>APP: Run State / Result
+    RT-->>APP: Run State / Result
     APP-->>UI: UI State
 ```
 
@@ -281,7 +281,7 @@ Cloud는 MVP의 필수 Workflow Runtime으로 사용하지 않는다.
 * React + TypeScript Desktop UI
 * Tauri 2
 * Canonical Workflow Schema
-* LangGraph.js Runtime
+* Node.js Workflow Runtime (DAG Scheduler)
 * Provider Adapter
 * Tool Adapter
 * Tauri / Rust Core

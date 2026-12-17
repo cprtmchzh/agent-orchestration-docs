@@ -10,7 +10,7 @@ Agent Workspace의 최종 평가는 단순히 기능 목록을 구현했는지�
 | -------------------- | ----------------------------------------------------------------------------------------- |
 | **Product**          | Windows/macOS Agent Workspace Desktop Application                                         |
 | **Workflow UX**      | Task Input, Guidance, Workflow Editor, Run UI, Result Workspace                           |
-| **Workflow Runtime** | Canonical Workflow Compiler, LangGraph.js Runtime, Scheduler, Retry / Resume / Checkpoint |
+| **Workflow Runtime** | Canonical Workflow 검증, 자체 DAG Scheduler Runtime, Retry / Resume / Checkpoint |
 | **Agent Execution**  | Model / Agent / Tool 실행, Provider Adapter, Tool Adapter                                   |
 | **Local Core**       | Tauri/Rust Core, Local Tool Gateway, SQLite, Local File Storage                           |
 | **Security**         | Policy Engine, Permission / Scope, Approval, Secret 관리, Security Audit                    |
@@ -132,14 +132,14 @@ Tauri / Rust Core
 ↓
 Node.js Runtime Sidecar
 ↓
-LangGraph.js Runtime
+Workflow Runtime (DAG Scheduler)
 ↓
 Provider / Tool
 ```
 
 기술적으로 다음 조건을 충족해야 한다.
 
-* Canonical Workflow Schema가 LangGraph 내부 구조와 독립적으로 유지된다.
+* Canonical Workflow Schema가 특정 Runtime 내부 구현과 독립적으로 유지된다.
 * React ↔ Rust ↔ Sidecar Contract가 명시적으로 관리된다.
 * Workflow와 Run 상태가 SQLite / Local Storage에 정상적으로 영속화된다.
 * Checkpoint / Resume / Crash Recovery가 실제 실행에서 동작한다.

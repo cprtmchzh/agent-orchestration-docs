@@ -31,7 +31,7 @@ flowchart LR
 * Node.js Runtime Sidecar 실행
 * Rust ↔ Sidecar IPC
 * Canonical Workflow Schema 검증
-* LangGraph.js 최소 Workflow 실행
+* 자체 DAG Scheduler 기반 최소 Workflow 실행
 * Provider 호출
 * Local Tool 요청 경로
 * SQLite Persistence 연결
@@ -44,7 +44,7 @@ flowchart LR
 React UI
 → Rust Core
 → Node.js Sidecar
-→ LangGraph.js
+→ Workflow Runtime (DAG Scheduler)
 → Provider / Tool
 → Persistence
 ```

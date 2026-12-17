@@ -149,7 +149,10 @@ Completed
 Attention
 Failed
 Skipped
+Cancelled
 ```
+
+선행 실패로 실행되지 못한 내부 `BLOCKED` 상태는 UI에서 `Skipped` 배지와 선행 실패 사유 문구로 표시해 직접 실패(`Failed`) 및 취소로 인한 `Skipped`와 구분한다.
 
 ### Run Snapshot과 Checkpoint
 
@@ -170,11 +173,11 @@ Run #2 Snapshot
 A → B → D → C
 ```
 
-Checkpoint는 완료된 Node, 대기 상태 등 복구에 필요한 실행 상태를 저장하여 앱 종료나 중단 이후 이어서 실행할 수 있게 한다.
+Checkpoint는 완료된 Node, 대기 상태 등 복구에 필요한 실행 상태를 저장하여 앱 종료나 중단 이후 이어서 실행할 수 있게 한다. Resume 시 기존 Run을 수정하지 않고 새 Run(`parent_run_id`로 원본 참조)을 생성하며, 원래 완료된 Node의 출력은 노드 ID 기준으로 재사용한다.
 
 ### Retry와 Attempt
 
-Retry는 기존 실패 기록을 덮어쓰지 않는다.
+Retry는 기존 실행·실패 기록을 덮어쓰지 않는다. 같은 Run 안에서 일어나는 일시적 API 오류(429·5xx) 자동 Retry와 단계 재실행은 동일 NodeRun 아래 새 Attempt로 기록한다.
 
 ```
 NodeRun
@@ -182,7 +185,7 @@ NodeRun
 └─ Attempt #2 → COMPLETED
 ```
 
-Attempt 단위로 실패 원인, 재시도 횟수, 최종 성공 여부를 추적한다.
+사용자가 실패한 단계를 다시 실행하는 Retry는 원본 Run을 수정하지 않고 새 Run(`parent_run_id`로 원본 참조)을 생성하며, 완료된 단계의 결과를 재사용하고 다시 실행하는 노드의 Attempt 번호(`sequence`)를 원래 기록에서 이어 세어 실패 원인·재시도 횟수·최종 성공 여부를 추적한다.
 
 ### Partial Re-run
 

@@ -8,7 +8,7 @@ Agent Workspace의 구현 구조는 **Core UX / System Design에서 확정된 �
 * 하나의 Monorepo에서 React UI, Node.js Runtime Sidecar, Rust Core를 관리한다.
 * UI, Runtime, Rust Core는 서로의 내부 구현에 직접 의존하지 않고 Schema / Contract를 통해 연결한다.
 * Canonical Workflow Schema는 제품 Workflow의 Source of Truth다.
-* LangGraph.js 내부 Graph / State는 Runtime 구현 세부사항으로 한정한다.
+* DAG Scheduler 내부 상태와 실행 큐는 Runtime 구현 세부사항으로 한정한다.
 * Windows와 macOS의 차이는 Platform Adapter 내부로 제한한다.
 {% endhint %}
 
@@ -58,7 +58,7 @@ agent-workspace/
 └─ scripts/
 ```
 
-pnpm Workspace 기반 Monorepo를 사용한다. `apps/desktop/src`는 React UI, `src-tauri`는 Rust Desktop Backend, `runtime-sidecar`는 Node.js + LangGraph.js Runtime을 담당한다.
+pnpm Workspace 기반 Monorepo를 사용한다. `apps/desktop/src`는 React UI, `src-tauri`는 Rust Desktop Backend, `runtime-sidecar`(현재 저장소 `packages/agent-runtime`)는 Node.js 기반 자체 DAG Scheduler Runtime을 담당한다.
 
 ## Process Boundary
 
@@ -78,27 +78,23 @@ Node.js Runtime Sidecar
 
 Rust Core는 Desktop Backend 진입점이자 Local Security / Execution Boundary다.
 
-## Workflow Compile / Runtime Pipeline
+## Workflow Validation / Runtime Pipeline
 
 ```
 Run Request
    ↓
 Run Snapshot
    ↓
-Canonical Schema Validation
+Canonical Schema & DAG Validation
    ↓
-Workflow Compiler
-   ↓
-LangGraph StateGraph
-   ↓
-Compiled Workflow
+DAG Scheduler
    ↓
 Runtime Executor
 ```
 
-### Workflow Compiler
+### DAG Validation & Scheduler
 
-Compiler는 Canonical Workflow를 실행 가능한 LangGraph Graph로 변환한다.
+실행기는 Canonical Workflow(Run Snapshot)의 DAG 유효성을 검증한 뒤 준비된 Node를 스케줄러로 직접 실행한다.
 
 * Input / Work Step / Output Node 변환
 * Edge / Dependency 변환
@@ -123,7 +119,7 @@ Runtime Executor
 └─ Scheduler
 ```
 
-LangGraph 내부 Event와 State를 제품 Domain 상태로 그대로 노출하지 않는다. Runtime Event Mapper가 공통 Runtime Event로 변환하고 Run / NodeRun / Attempt가 제품 실행 상태의 Source of Truth가 된다.
+실행기 내부 상태와 이벤트를 제품 Domain 상태로 그대로 노출하지 않는다. Runtime Event Mapper가 공통 Runtime Event로 변환하고 Run / NodeRun / Attempt가 제품 실행 상태의 Source of Truth가 된다.
 
 ## Runtime Event
 
@@ -182,10 +178,10 @@ Artifact 실제 파일은 SQLite BLOB으로 저장하지 않고 File Storage에 
 
 ## Checkpoint Adapter
 
-LangGraph Checkpoint 저장은 Runtime 내부 DB에 직접 기록하지 않는다.
+Runtime Checkpoint 저장은 Runtime 내부 DB에 직접 기록하지 않는다.
 
 ```
-LangGraph.js
+Workflow Runtime
    ↓
 Checkpoint Adapter
    ↓ IPC
@@ -216,7 +212,7 @@ Tool Contract는 Request ID, Run / NodeRun Context, Tool ID, Input, Result, Erro
 ## Provider Adapter
 
 ```
-LangGraph Runtime
+Workflow Runtime
    ↓
 Provider Adapter
    ├─ OpenAI
@@ -241,7 +237,7 @@ Workflow / Run / Checkpoint / Log에는 `secret_ref`만 유지한다.
 
 ## Scheduler / Concurrency
 
-Scheduler는 Node.js Sidecar 내부에서 동작한다. 별도 Message Queue나 분산 Scheduler는 MVP에 두지 않는다.
+Run 내부의 단계 Scheduler는 Node.js Sidecar 내부에서 동작하며, 여러 Run의 동시 실행 제어는 호스트(Rust Core) 정책으로 관리한다. 별도 Message Queue나 분산 Scheduler는 MVP에 두지 않는다.
 
 ```
 Dependency 완료
@@ -257,7 +253,7 @@ Node 실행
 
 * Ready Queue는 MVP에서 FIFO
 * Dependency가 없는 Node는 병렬 실행
-* 초기 안전 기본값은 동시 Run 2개, Run당 Work Step 4개
+* 초기 안전 기본값은 동시 Run 2개(호스트 정책, Sidecar 프로세스당 실행 1개), Run당 Work Step 4개(Runtime 설정 범위 1~8)
 * Provider별 Concurrency / Rate Limit은 Adapter 단위로 별도 제어
 * WAITING\_APPROVAL 상태는 실행 Slot을 점유하지 않는다.
 * Mutating Local Tool은 Workspace / Resource 충돌을 확인하고 필요 시 직렬화한다.

@@ -17,7 +17,7 @@ React UI
 * React는 Local File / Shell / Secret에 직접 접근하지 않는다.
 * Sidecar는 Local System Action을 직접 수행하지 않고 Rust Tool Gateway에 요청한다.
 * Rust Core는 Workflow Orchestration을 담당하지 않는다.
-* Canonical Workflow Schema에 LangGraph 내부 필드를 저장하지 않는다.
+* Canonical Workflow Schema에 실행기 내부 필드를 저장하지 않는다.
 * UI / Runtime / Rust는 내부 모듈을 직접 참조하지 않고 공통 Contract를 사용한다.
 
 ## Platform-specific Code
@@ -91,8 +91,8 @@ Retry, Attempt, Resume, Partial Re-run의 의미는 Core 정의를 그대로 사
 
 Engineering 구현에서는 다음 원칙을 적용한다.
 
-* Provider 내부 transient retry는 동일 Attempt의 execution metadata로 기록할 수 있다.
-* Work Step 전체 재실행과 사용자 Retry는 새 Attempt를 생성한다.
+* 일시적 API 오류(429·5xx) 자동 Retry와 같은 Run 안의 Work Step 재실행은 동일 NodeRun에 새 Attempt를 생성해 기록한다(출력 계약 위반은 자동 Retry하지 않는다).
+* 사용자 Retry·Resume·Partial Re-run은 기존 Run을 수정하지 않고 새 Run(parent_run_id 참조)을 생성하며, 다시 실행하는 노드의 Attempt sequence는 원본 기록에서 이어 센다.
 * Checkpoint는 Node 완료, Approval 진입 등 안정된 실행 경계에서 저장한다.
 * Token Stream / UI Progress마다 Checkpoint를 생성하지 않는다.
 * Crash Recovery에서 결과가 불확실한 Mutating Action은 자동 재실행하지 않는다.
@@ -173,7 +173,7 @@ Contract Test는 필수 Merge Gate로 둔다.
 
 ### Integration
 
-* Compiler → LangGraph → Adapter
+* DAG Validation / Scheduler → Runtime Executor → Adapter
 * Sidecar → Rust Persistence
 * Tool Adapter → Rust Gateway
 * Provider Adapter Mapping
@@ -229,7 +229,7 @@ Windows와 macOS는 각각 CI Build / Test 경로를 유지한다. Release 단�
 * Monorepo: pnpm Workspace
 * Desktop: Tauri 2 + React + TypeScript
 * Runtime Host: Node.js Sidecar
-* Runtime: LangGraph.js
+* Runtime: Custom DAG Scheduler (Node.js / TypeScript)
 * IPC: Tauri Command / Channel + Sidecar NDJSON
 * Workflow Source of Truth: Canonical Workflow Schema
 * Persistence: SQLite + Local File Storage

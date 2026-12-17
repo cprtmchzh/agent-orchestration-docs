@@ -19,7 +19,7 @@ Agent Workspace의 보안 및 권한 설계는 **Agent가 행동을 요청하고
 
 ```mermaid
 flowchart LR
-    LG[LangGraph.js]
+    RT[Node.js Workflow Runtime]
     TG[Rust Tool Gateway]
     PE[Policy Engine<br/>Capability · Scope · Risk]
     D{Decision}
@@ -29,7 +29,7 @@ flowchart LR
     M[macOS Sandbox / Executor]
     X[Blocked]
 
-    LG --> TG --> PE --> D
+    RT --> TG --> PE --> D
     D -->|ALLOW| PA
     D -->|ASK| A
     D -->|DENY| X

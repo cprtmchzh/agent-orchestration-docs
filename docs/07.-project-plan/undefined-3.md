@@ -14,7 +14,7 @@ Lead는 별도의 관리 전담 역할이 아니라 핵심 Runtime을 직접 구
 
 ### 1. 역할 구성
 
-<table><thead><tr><th width="260">역할</th><th>주요 책임</th></tr></thead><tbody><tr><td><strong>Architecture / Runtime Lead</strong></td><td>전체 Architecture, Canonical Workflow Schema, Workflow Compiler, LangGraph Runtime, Scheduler, Retry/Resume, Runtime Contract, Integration, 핵심 PR Review</td></tr><tr><td><strong>Frontend / Desktop UX</strong></td><td>React UI, Workflow Editor, Run UI, Result/Artifact UI, Desktop Interaction, UI Platform Adapter</td></tr><tr><td><strong>Core / Platform</strong></td><td>Tauri/Rust Core, IPC, SQLite, Local Persistence, Tool Gateway, Policy/Security, Local Tool, Platform Adapter, Cloud 연동 기반</td></tr><tr><td><strong>Agent / AI Execution</strong></td><td>Provider Adapter, Model/Agent 실행, Tool Calling, Prompt/Context 구성, Structured Output, Guidance 연동, AI 실행 품질 검증</td></tr></tbody></table>
+<table><thead><tr><th width="260">역할</th><th>주요 책임</th></tr></thead><tbody><tr><td><strong>Architecture / Runtime Lead</strong></td><td>전체 Architecture, Canonical Workflow Schema, DAG 검증, Workflow Runtime(DAG Scheduler), Retry/Resume, Runtime Contract, Integration, 핵심 PR Review</td></tr><tr><td><strong>Frontend / Desktop UX</strong></td><td>React UI, Workflow Editor, Run UI, Result/Artifact UI, Desktop Interaction, UI Platform Adapter</td></tr><tr><td><strong>Core / Platform</strong></td><td>Tauri/Rust Core, IPC, SQLite, Local Persistence, Tool Gateway, Policy/Security, Local Tool, Platform Adapter, Cloud 연동 기반</td></tr><tr><td><strong>Agent / AI Execution</strong></td><td>Provider Adapter, Model/Agent 실행, Tool Calling, Prompt/Context 구성, Structured Output, Guidance 연동, AI 실행 품질 검증</td></tr></tbody></table>
 
 ***
 
@@ -26,7 +26,7 @@ Lead는 별도의 관리 전담 역할이 아니라 핵심 Runtime을 직접 구
 
 * Canonical Workflow Schema
 * Workflow Compiler
-* LangGraph.js Runtime
+* Node.js Workflow Runtime (DAG Scheduler)
 * Run / NodeRun / Attempt
 * Dependency Scheduling
 * Fan-out / Fan-in
