@@ -205,7 +205,7 @@ Tool Registry
    └─ Remote → API Adapter
 ```
 
-Local Tool은 Rust Core의 Policy / Scope / Approval을 반드시 통과한다. Runtime은 Rust 내부 File / Shell / Process 구현을 직접 참조하지 않는다.
+Local Tool은 Rust Core의 Policy / Scope / Approval을 반드시 통과한다. Runtime은 Rust 내부 File / Shell / Process 구현을 직접 참조하지 않는다. 첫 범위(MVP)의 Local Tool은 계획별 작업 폴더 내 파일 도구 중심이며(Shell·Browser 도구는 선행 보안 조건 확보 후 확장 범위), 1회·Run 동안·Workflow 도구 허가의 판정 기준은 Rust가 가지고 실행 기록의 승인 목록은 이력·표시용으로만 사용한다.
 
 Tool Contract는 Request ID, Run / NodeRun Context, Tool ID, Input, Result, Error, Metadata를 중심으로 구성하고 Zod / serde 경계 검증을 적용한다.
 
@@ -230,10 +230,10 @@ Provider Adapter
    ↓ secret_ref
 Rust Secret Manager
    ↓
-Tauri Stronghold
+OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)
 ```
 
-Workflow / Run / Checkpoint / Log에는 `secret_ref`만 유지한다.
+Workflow / Run / Checkpoint / Log / Artifact에는 `secret_ref`만 유지한다. 현재는 Rust가 Runtime을 띄울 때 허용 목록으로 좁힌 환경 변수로 키를 넘기며, 상주 Sidecar 도입 후에는 요청할 때마다 받아 쓰는 방식으로 전환한다(개발용 CLI는 `.env` 유지).
 
 ## Scheduler / Concurrency
 
@@ -284,7 +284,7 @@ Windows     macOS
 
 * File / Process / OS API
 * Local Executor
-* Sandbox Enforcement
+* 앱 수준 작업 폴더 경로 제한 (Runtime 프로세스 OS Sandbox는 확장 범위)
 * Native Integration
 
 공통 Feature, Canonical Workflow, Runtime, Policy Rule에는 OS 분기를 넣지 않는다. Linux는 향후 Platform Adapter 추가로 확장 가능한 구조만 유지한다.
