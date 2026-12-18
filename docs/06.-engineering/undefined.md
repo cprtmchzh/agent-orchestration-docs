@@ -311,7 +311,7 @@ Rust Secret Manager
    ↓
 OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)
    ↓
-Credential 사용
+Credential 사용 (상주 Sidecar 도입 후에는 요청 시 일시 사용)
    ↓
 Provider API
 ```
