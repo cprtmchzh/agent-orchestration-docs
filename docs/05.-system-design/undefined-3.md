@@ -368,7 +368,7 @@ DENY
 → 즉시 차단
 ```
 
-보안 차단은 해당 NodeRun에서 처리하고 이후 Dependency를 평가한다. 선행 결과 일부만으로 계속 실행하는 선택은 후속 Step에 `Partial Input`이 허용된 경우에만 제공하며, 그렇지 않으면 해당 후속 Step은 `BLOCKED`로 처리한다.
+보안 차단은 해당 NodeRun에서 처리하고 이후 Dependency를 평가한다. `Partial Input`을 허용하지 않는 후속 Step은 `BLOCKED`로 처리한다. 실패로 끝난 실행에서 사용자가 해당 실패 Step을 제외하고 확보된 결과로 계속 실행할 때, 중간 Step이 `BLOCKED`로 막히더라도 그 뒤 Step이 `Partial Input`을 허용하고 받을 입력이 하나라도 남아 있으면 빠진 입력을 비운 채 실행한다. 다만 제외했을 때 최종 검토까지 도달할 수 없는 경우는 실행 전에 알리고 허용하지 않는다.
 
 ```
 Security Block

@@ -210,9 +210,9 @@ C → Dependency 영향으로 재실행
 D → Dependency 영향으로 재실행
 ```
 
-새 Run은 `parent_run_id`로 원본 Run을 참조한다. 이전 결과를 재사용한 NodeRun은 원본 NodeRun / Output을 참조하여 출처를 추적한다.
+새 Run은 `parent_run_id`로 원본 Run을 참조한다. 이전 결과를 재사용한 NodeRun은 원본 NodeRun / Output을 참조하여 출처를 추적한다. 이때 다시 실행하지 않는 완료 Step은 마지막으로 완료한 결과(자동 수정이 있었다면 수정된 결과, 사용자가 본 그대로)를 재사용한다.
 
-재실행 범위는 변경된 Step과 Dependency 영향을 받는 후속 Step으로 제한한다.
+재실행 범위는 변경되거나 선택한 Step과 Dependency 영향을 받는 후속 Step으로 제한하며, 최종 검토 단계는 새로 실행한다. 특정 단계부터 다시 실행하는 Partial Re-run은 실패한 Step을 제외하고 이어가는 `확보된 결과로 계속`과 한 번에 함께 사용할 수 없다.
 
 ### Result, Artifact, Source
 
