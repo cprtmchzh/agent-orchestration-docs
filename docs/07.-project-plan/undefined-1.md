@@ -132,13 +132,13 @@ Core Product 위에 고급 실행 제어, 복구, 보안 기능을 통합하여 
 
 #### Security
 
-* Rust Tool Gateway
+* Rust Tool Gateway (첫 범위는 계획별 작업 폴더 내 파일 도구 중심; Shell·Browser 도구는 선행 보안 조건 확보 후 확장 범위)
 * Deterministic Policy Engine
-* Capability / Scope / Risk
-* Permission / Approval (도구 승인·정책 ASK, Risk-based 개입, 4단계 승인 범위 확장; Step 승인과 대기 상태·기록 구조 공유)
-* Secret 관리
-* Workspace Sandbox
-* External Data Policy
+* Capability / Scope / Risk (도구 동작에 등록된 위험도 + 결정적 문맥 보정; 단계 지시문으로 위험을 짐작하지 않음)
+* Permission / Approval (도구 승인·정책 ASK, Risk-based 개입, 4단계 승인 범위 확장 — 1회·Run 동안·Workflow 허가 기준은 Rust 보유, 실행 기록 승인 목록은 이력·표시용; Step 승인과 대기 상태·기록 구조 공유)
+* Secret 관리 (OS 보안 저장소 — macOS 키체인·Windows 자격 증명 관리자, Rust 읽기/쓰기, 개발용 CLI는 `.env` 유지; 현재는 실행 시 허용 목록 환경 변수 전달, 상주 Sidecar 도입 후 요청 시 조회로 전환)
+* 작업 폴더 경로 제한 (계획별 작업 폴더에 대한 Rust 앱 수준 경로 검사; 사용자 폴더, Runtime 프로세스 OS Sandbox, Shell·Browser 도구는 확장 범위)
+* External Data Policy (첫 범위: 공급자 주소 허용 목록, 앱에 등록된 키 값, 개인키·잘 알려진 토큰 모양 검출; `PUBLIC`·`INTERNAL`·`SENSITIVE`·`SECRET` 4단계 분류는 확장 범위)
 * Security Audit (정책 판단·도구 승인 감사 로그; 현재 Step 승인 단계에서는 승인자 없이 결정·시각만 실행 기록에 저장)
 
 **완료 기준**
@@ -165,7 +165,7 @@ Platform Adapter
 
 * Windows Platform Adapter
 * macOS Platform Adapter
-* OS별 File / Process / Shell 차이
+* OS별 File / 작업 폴더 경로 제한 / OS 보안 저장소 차이 (Process·Shell 격리는 확장 범위)
 * Window / Shortcut / Native Menu
 * Platform Permission 차이
 * Windows/macOS Build

@@ -154,7 +154,7 @@ Run
 └─ sources[]
 ```
 
-`parent_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행, 그리고 현재 단계의 승인 대기 이후 재개에서 원본 Run을 추적할 때 사용한다. 현재 단계의 승인 기록에는 승인자를 남기지 않고 결정과 시각만 실행 기록에 저장하며, 추후 도구 승인(정책 ASK)과 같은 기록 이름을 공유할 수 있도록 자리를 둔다(Security Audit Log는 정책 엔진·도구 승인 작업에서 도입).
+`parent_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행, 그리고 현재 단계의 승인 대기 이후 재개에서 원본 Run을 추적할 때 사용한다. 현재 단계의 승인 기록에는 승인자를 남기지 않고 결정과 시각만 실행 기록에 저장하며, 추후 도구 승인(정책 ASK)과 같은 기록 이름을 공유할 수 있도록 자리를 둔다(Security Audit Log는 정책 엔진·도구 승인 작업에서 도입). 도구 승인에서 1회·Run 동안·Workflow 허가의 판정 기준(Source of Truth)은 Rust가 직접 가지며, 실행 기록의 승인 목록은 이력·표시용으로만 사용한다.
 
 #### NodeRun
 
@@ -315,7 +315,7 @@ ToolResult
 └─ metadata
 ```
 
-로컬 시스템에 영향을 주는 Tool은 Rust Tool Gateway를 통과한다.
+로컬 시스템에 영향을 주는 Tool은 Rust Tool Gateway를 통과한다. 첫 범위(MVP)의 Local Tool은 계획별 작업 폴더 내 파일 도구 중심이며, Shell 도구는 OS 샌드박스 또는 격리 실행 환경 확보 후, Browser 도구는 내부망 접근·세션 격리 설계 후 확장 범위에서 연다. 또한 1회·Run 동안·Workflow 도구 허가의 판정 기준은 Rust가 가지며, 실행 기록의 승인 목록은 이력·표시용으로만 유지한다.
 
 ### Persistence Adapter
 

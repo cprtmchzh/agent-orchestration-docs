@@ -11,7 +11,7 @@ Agent Workspace의 보안 및 권한 설계는 **Agent가 행동을 요청하고
 * Policy Engine은 deterministic rule 기반으로 동작한다.
 * 승인 가능한 요청(ASK)과 절대 금지 요청(DENY)을 구분한다.
 * Secret 원문은 Workflow, Run, Log, Artifact, Cloud에 저장하지 않는다.
-* Shell 및 로컬 실행은 기본적으로 Workspace Sandbox 안에서 수행한다.
+* 로컬 파일 실행은 첫 범위(MVP)에서 Rust의 작업 폴더 경로 검사(앱 수준 경로 제한) 안에서 수행하며, Runtime 프로세스의 OS Sandbox와 Shell·Browser 도구는 선행 보안 조건을 갖춘 뒤 확장 범위에서 도입한다.
 * 보안 정책의 의미는 Windows와 macOS에서 동일하게 유지하고, 실제 OS별 집행은 Rust Platform Adapter가 담당한다.
 {% endhint %}
 
@@ -25,8 +25,8 @@ flowchart LR
     D{Decision}
     A[Approval]
     PA[Platform Security Adapter]
-    W[Windows Sandbox / Executor]
-    M[macOS Sandbox / Executor]
+    W[Windows Local Executor<br/>경로 제한 · 향후 OS Sandbox]
+    M[macOS Local Executor<br/>경로 제한 · 향후 OS Sandbox]
     X[Blocked]
 
     RT --> TG --> PE --> D
@@ -107,16 +107,16 @@ file.delete
 - capability: filesystem.delete
 - base_risk: HIGH
 
-shell.execute
+shell.execute  # 확장 범위 (OS Sandbox 또는 격리 실행 환경 확보 후 등록)
 - capability: shell.execute
 - base_risk: HIGH
 ```
 
-등록되지 않은 Action은 실행하지 않는다.
+첫 범위(MVP)에서는 파일 도구(`file.read`, `file.create`, `file.overwrite`, `file.delete`) 중심으로 Registry에 등록한다. Shell 도구는 OS Sandbox 또는 격리 실행 환경 확보 후, Browser 도구는 내부망 접근·세션 격리 설계 후 확장 범위에서 등록하며, 등록되지 않은 Action은 실행하지 않는다.
 
 ### Risk Model
 
-Risk는 Tool 자체에 고정하지 않고 **Action + Scope + Target / Context**를 함께 평가한다.
+Risk는 Tool 자체에 고정하지 않고 **Action + Scope + Target / Context**를 함께 평가한다. 첫 범위(MVP)의 위험 기반 승인은 도구 동작에 등록된 위험도(Base Risk)와 결정적 문맥 보정(Context Modifier)으로만 판정하며, 단계 지시문 텍스트로 위험을 짐작하지 않는다.
 
 ```
 Base Risk
@@ -126,7 +126,7 @@ Context Modifier
 Final Risk
 ```
 
-<table><thead><tr><th width="109.8125">Risk</th><th width="220.10546875">기본 처리</th><th>예</th></tr></thead><tbody><tr><td>LOW</td><td>자동 실행 가능</td><td>허용된 Workspace 내부 파일 읽기, 상태 조회</td></tr><tr><td>MEDIUM</td><td>정책에 따라 자동 또는 승인</td><td>새 파일 생성, 일반 외부 API 전송</td></tr><tr><td>HIGH</td><td>사용자 승인 필요</td><td>파일 덮어쓰기 / 삭제, Shell, 민감 데이터 외부 전송</td></tr></tbody></table>
+<table><thead><tr><th width="109.8125">Risk</th><th width="220.10546875">기본 처리</th><th>예</th></tr></thead><tbody><tr><td>LOW</td><td>자동 실행 가능</td><td>허용된 작업 폴더 내부 파일 읽기, 상태 조회</td></tr><tr><td>MEDIUM</td><td>정책에 따라 자동 또는 승인</td><td>새 파일 생성, 일반 외부 API 전송(확장 범위)</td></tr><tr><td>HIGH</td><td>사용자 승인 필요</td><td>파일 덮어쓰기 / 삭제, Shell(확장 범위), 민감 데이터 외부 전송(확장 범위)</td></tr></tbody></table>
 
 Scope 밖 접근이나 시스템 금지 자원은 Risk 상향이 아니라 DENY로 처리할 수 있다.
 
@@ -142,7 +142,7 @@ Tool Approval
 = 특정 위험 행동의 실행 허가
 ```
 
-장기적인 기본 HITL 정책은 Risk-based로 두되, 현재 단계에서는 사용자가 요청에 개입(확인받고 진행)을 명시한 경우에만 계획 생성기가 Step 실행 전 승인 지점을 붙인다. 위험을 시스템이 감지해 묻는 Risk-based 개입과 도구 승인(정책 ASK)은 정책 엔진·도구 승인 작업에서 다루며, 현재 단계에서는 대기 상태(`WAITING_APPROVAL`)와 승인 기록 이름만 함께 쓸 수 있도록 자리를 둔다.
+장기적인 기본 HITL 정책은 Risk-based로 두되, 현재 단계에서는 사용자가 요청에 개입(확인받고 진행)을 명시한 경우에만 계획 생성기가 Step 실행 전 승인 지점을 붙인다. 위험을 시스템이 감지해 묻는 Risk-based 개입과 도구 승인(정책 ASK)은 정책 엔진·도구 승인 작업에서 다루며, 현재 단계에서는 대기 상태(`WAITING_APPROVAL`)와 승인 기록 이름만 함께 쓸 수 있도록 자리를 둔다. 도구 승인에서 Risk-based 판정의 첫 범위는 도구 동작에 등록된 위험도와 결정적 문맥 보정으로 수행하며, 단계 지시문으로 위험을 짐작하지 않는다.
 
 장기적인 승인 범위는 다음 4단계를 지원할 수 있다.
 
@@ -153,7 +153,7 @@ Tool Approval
 거부
 ```
 
-High Risk Action은 지속 허용 범위를 제한하고 기본적으로 1회 승인 중심으로 처리한다. 현재 단계의 Step 실행 전 승인에서는 같은 실행 사슬 동안 해당 Step 허용과 거부만 우선 적용하며(같은 실행 사슬에서는 한 Step에 한 번만 묻고 자동 수정으로 다시 실행할 때는 다시 묻지 않으며, 입력이 바뀌는 재실행에서는 다시 묻는다), 승인 시 수정 요청은 넣지 않고 같은 승인 대기에 대한 두 번째 결정은 거부한다. 1회·Run·Workflow 단위의 세분화된 승인 범위는 정책 엔진·도구 승인 작업에서 확장한다.
+High Risk Action은 지속 허용 범위를 제한하고 기본적으로 1회 승인 중심으로 처리한다. 현재 단계의 Step 실행 전 승인에서는 같은 실행 사슬 동안 해당 Step 허용과 거부만 우선 적용하며(같은 실행 사슬에서는 한 Step에 한 번만 묻고 자동 수정으로 다시 실행할 때는 다시 묻지 않으며, 입력이 바뀌는 재실행에서는 다시 묻는다), 승인 시 수정 요청은 넣지 않고 같은 승인 대기에 대한 두 번째 결정은 거부한다. 1회·Run·Workflow 단위의 세분화된 승인 범위는 정책 엔진·도구 승인 작업에서 확장하며, 1회·Run 동안·Workflow 허가 기록의 판정 기준(Source of Truth)은 Rust가 직접 가지고 실행 기록의 승인 목록은 이력·표시용으로만 사용한다.
 
 도구 승인 도입 시 Approval UI에는 최소 다음 정보를 표시한다.
 
@@ -170,14 +170,14 @@ Scope는 다음 범주로 구분한다.
 
 ```
 Scope
-├─ File System
-├─ Shell
-├─ Browser
-├─ Network
+├─ File System (MVP: 계획별 작업 폴더 기본, 사용자 폴더는 확장 범위)
+├─ Shell (확장 범위: OS Sandbox 또는 격리 실행 환경 확보 후)
+├─ Browser (확장 범위: 내부망 접근·세션 격리 설계 후)
+├─ Network (MVP: 공급자 주소 허용 목록 중심)
 └─ Secret
 ```
 
-<table><thead><tr><th width="135.00390625">Scope</th><th>관리 대상</th></tr></thead><tbody><tr><td>File System</td><td>허용 경로, Read / Write / Delete 범위</td></tr><tr><td>Shell</td><td>실행 가능한 Command, Working Directory</td></tr><tr><td>Browser</td><td>허용 Domain, Action</td></tr><tr><td>Network</td><td>허용 Host, 외부 통신 범위</td></tr><tr><td>Secret</td><td>접근 가능한 Secret Reference</td></tr></tbody></table>
+<table><thead><tr><th width="135.00390625">Scope</th><th>관리 대상</th></tr></thead><tbody><tr><td>File System</td><td>허용 경로, Read / Write / Delete 범위 (MVP는 앱이 계획마다 만든 작업 폴더 기본, 사용자 폴더는 확장 범위)</td></tr><tr><td>Shell</td><td>실행 가능한 Command, Working Directory (확장 범위: OS Sandbox 또는 격리 실행 환경 확보 후 개방)</td></tr><tr><td>Browser</td><td>허용 Domain, Action (확장 범위: 내부망 접근·세션 격리 설계 후 개방)</td></tr><tr><td>Network</td><td>허용 Host, 외부 통신 범위 (MVP는 공급자 주소 허용 목록 중심)</td></tr><tr><td>Secret</td><td>접근 가능한 Secret Reference</td></tr></tbody></table>
 
 Scope 밖 접근은 기본적으로 DENY한다.
 
@@ -201,14 +201,14 @@ Platform Security Adapter
 
 OS별 차이는 정책 자체가 아니라 집행 구현에서만 허용한다.
 
-* Windows: Windows 권한·파일·프로세스·Sandbox 관련 API를 이용한 집행
-* macOS: macOS 권한·파일·프로세스·Sandbox 관련 API를 이용한 집행
+* Windows: 첫 범위(MVP)에서는 Windows 파일 경로 검사(앱 수준 경로 제한)와 Windows 자격 증명 관리자 연동을 집행하며, 프로세스·OS Sandbox 관련 API 집행은 확장 범위에서 적용
+* macOS: 첫 범위(MVP)에서는 macOS 파일 경로 검사(앱 수준 경로 제한)와 macOS 키체인 연동을 집행하며, 프로세스·OS Sandbox 관련 API 집행은 확장 범위에서 적용
 
 Platform-specific 코드는 Rust Platform Adapter 내부로 제한하고, Tool Registry와 Policy Rule은 공통 정의를 사용한다.
 
 ### Secret / API Key
 
-Secret 원문은 일반 DB나 설정 파일에 저장하지 않는다.
+Secret 원문은 일반 DB나 설정 파일에 저장하지 않는다. API 키와 Secret은 **OS 보안 저장소(macOS 키체인, Windows 자격 증명 관리자)**에 보관하며 Rust가 읽고 쓴다. 개발용 CLI에서는 `.env`를 계속 사용한다.
 
 ```
 Workflow / Provider Config
@@ -217,7 +217,7 @@ secret_ref
         ↓
 Rust Secret Manager
         ↓
-Tauri Stronghold
+OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)
 ```
 
 ```
@@ -226,6 +226,8 @@ Provider Config
 ├─ model
 └─ secret_ref
 ```
+
+키를 Runtime에 넘기는 시점은 현재(단발 실행 경로) Rust가 Runtime 프로세스를 띄울 때 허용 목록으로 좁힌 환경 변수로 전달하고, 상주 Sidecar가 도입된 뒤에는 요청할 때마다 Rust에서 받아 쓰는 방식으로 전환한다.
 
 Secret 원문은 다음 위치에 저장하지 않는다.
 
@@ -239,38 +241,45 @@ Secret 접근은 Secret Scope와 Policy Engine을 통과하며, 로그와 오류
 
 ### Sandbox / Shell Isolation
 
-Shell과 로컬 실행은 기본적으로 **Workspace Sandbox** 내부에서 수행한다.
+첫 범위(MVP)에서는 Runtime 프로세스의 OS Sandbox와 Shell·Browser 도구를 제외하고, **Rust의 작업 폴더 경로 검사(앱 수준 경로 제한)**와 파일 도구를 적용한다. 작업 폴더는 **앱이 계획마다 만든 폴더**를 기본으로 하며, 사용자 폴더 지정은 다음 범위(Expansion)로 확장한다.
 
 ```
 Read Only
 → 읽기 중심
 
-Workspace Write
-→ 지정 Workspace 내부 읽기 / 쓰기
-→ MVP 기본
+Workspace Write (앱 수준 경로 제한)
+→ 앱이 계획마다 만든 작업 폴더 내부 읽기 / 쓰기
+→ MVP 기본 (OS Sandbox 미적용)
+
+사용자 폴더 / OS Sandbox / Shell · Browser
+→ 선행 보안 조건 확보 후 확장 범위
 
 Full Access
 → 제한 완화
 → 확장 범위
 ```
 
-기본 정책:
+첫 범위 기본 정책(작업 폴더 기준):
 
 ```
-Workspace 내부 Read
+작업 폴더 내부 Read
 → 허용 가능
 
-Workspace 내부 Write
+작업 폴더 내부 Write
 → 정책에 따라 허용
 
 Delete / Overwrite
 → Approval
 
-Workspace 밖 Write
-→ DENY 또는 Scope 확장
+작업 폴더 밖 접근 / Write
+→ DENY (사용자 폴더 Scope 확장은 다음 범위)
 ```
 
-Command Allowlist만으로는 충분하지 않으므로 File / Network Sandbox를 함께 적용한다.
+Runtime 프로세스의 OS Sandbox와 Shell·Browser 도구는 다음 선행 조건을 갖춘 뒤 확장 범위(Expansion)에서 연다.
+
+* **OS Sandbox**: macOS / Windows OS 수준 프로세스 격리 적용
+* **Shell 도구**: OS Sandbox 또는 격리 실행 환경 확보 후 개방 (Command Allowlist만으로는 충분하지 않으므로 File / Network Sandbox를 함께 적용)
+* **Browser 도구**: 내부망 접근·세션 격리 설계 후 개방
 
 ### Security Audit Log
 
@@ -325,9 +334,11 @@ Network 접근 권한과 데이터 외부 전송 권한을 분리한다.
 ```
 Network Request
    ↓
-Destination Check
+Destination Check (공급자 주소 허용 목록)
    ↓
-Data Classification
+Secret / Token Inspection (등록된 키 값 · 개인키 / 잘 알려진 토큰 모양 검출)
+   ↓
+[확장 범위] Data Classification (PUBLIC · INTERNAL · SENSITIVE · SECRET)
    ↓
 Scope / Policy
    ↓
@@ -336,7 +347,13 @@ Risk Evaluation
 ALLOW / ASK / DENY
 ```
 
-초기 데이터 분류:
+**첫 범위(MVP) 외부 전송 전 검사:**
+
+* **공급자 주소 허용 목록**: 허용된 공급자 Host 외 요청 차단
+* **앱에 등록된 키 값 검출**: 등록된 Secret 원문이 외부 전송 본문에 포함되면 차단
+* **개인키·잘 알려진 토큰 모양 검출**: 외부 전송 본문에 개인키 블록이나 잘 알려진 API 토큰 모양이 있는지 검출해 정책 판정에 넘김
+
+**확장 범위(다음 범위) 4단계 데이터 분류:**
 
 ```
 PUBLIC
@@ -391,23 +408,27 @@ NodeRun 중지
 #### MVP
 
 * Rust Custom Policy Engine
-* Tool Registry
+* Tool Registry (첫 범위는 파일 도구 중심)
 * Capability / Scope / Risk 분리
 * ALLOW / ASK / DENY Decision
-* Risk-based Approval
-* Workspace Sandbox
-* Tauri Stronghold + Secret Reference
+* Risk-based Approval (도구 동작에 등록된 위험도 + 결정적 문맥 보정; 1회·Run 동안·Workflow 허가 판정 기준은 Rust 보유, 실행 기록의 승인 목록은 이력·표시용)
+* 앱 수준 작업 폴더 경로 제한 (계획별 작업 폴더 기본, Rust 경로 검사; Runtime 프로세스 OS Sandbox 미적용)
+* OS 보안 저장소(macOS 키체인, Windows 자격 증명 관리자) + `secret_ref` (Rust 읽기/쓰기, 개발용 CLI는 `.env` 유지; 현재는 실행 시 허용 목록 환경 변수 전달, 상주 Sidecar 도입 후 요청 시 조회로 전환)
 * Security Audit Log
-* Network / External Data Policy 기본 구조
-* Windows / macOS Platform Security Adapter
+* 외부 전송 전 검사 기본 범위 (공급자 주소 허용 목록, 앱에 등록된 키 값, 개인키·잘 알려진 토큰 모양 검출)
+* Windows / macOS Platform Security Adapter (앱 수준 경로 제한 및 OS 보안 저장소 연동)
 
 #### Expansion
 
+* Runtime 프로세스 OS Sandbox (Windows / macOS OS 수준 격리)
+* Shell 도구 (OS Sandbox 또는 격리 실행 환경 확보 후 개방)
+* Browser 도구 (내부망 접근·세션 격리 설계 후 개방)
+* 사용자 지정 작업 폴더 Scope 확장
+* 4단계 Data Classification (`PUBLIC`·`INTERNAL`·`SENSITIVE`·`SECRET`) 및 고급 Data Classification
 * Tool별 상세 Scope Rule Set
 * Organization Policy
 * External Policy Engine / Policy Language
 * Full Access Sandbox Mode
-* 고급 Data Classification
 * Cloud Policy Sync
 
 조직별 세부 권한과 정책 규모가 커지는 시점에는 외부 Authorization Policy Engine 도입을 검토할 수 있다.

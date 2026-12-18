@@ -119,13 +119,13 @@ Security는 Runtime Validation과 함께 End-to-End로 검증한다.
 
 주요 대상:
 
-* Tool Registry
+* Tool Registry (첫 범위는 파일 도구 중심)
 * ALLOW / ASK / DENY
-* File Scope
-* Shell / Process Execution
-* Secret 보호
-* External Data Egress
-* Approval
+* File Scope (계획별 작업 폴더 기준 Rust 앱 수준 경로 제한; 사용자 폴더·OS Sandbox는 확장 범위)
+* Shell / Browser Execution (확장 범위: Shell은 OS Sandbox 또는 격리 실행 환경 확보 후, Browser는 내부망 접근·세션 격리 설계 후 검증)
+* Secret 보호 (OS 보안 저장소 보관, 실행 시 허용 목록 환경 변수 전달 및 상주 Sidecar 도입 후 요청 시 조회, 원문 미저장·Redaction)
+* External Data Egress (첫 범위: 공급자 주소 허용 목록, 앱에 등록된 키 값, 개인키·잘 알려진 토큰 모양 검출; 4단계 데이터 분류는 확장 범위)
+* Approval (등록 위험도·결정적 문맥 보정 판정, Rust 허가 판정 기준 확인)
 * Security Audit Log
 
 대표 흐름:
@@ -160,7 +160,7 @@ MVP 공식 지원 대상은 **Windows와 macOS**다.
 * Workflow Load / Save
 * Node.js Sidecar 실행
 * Provider / Agent 실행
-* Local File / Process / Shell Tool
+* Local File Tool 및 작업 폴더 경로 제한·OS 보안 저장소 (Shell / Browser Tool은 확장 범위)
 * Permission / Approval
 * Artifact 생성 및 Open
 * Retry / Resume

@@ -221,7 +221,8 @@ Windows와 macOS는 각각 CI Build / Test 경로를 유지한다. Release 단�
 * Secret 원문은 Workflow, Snapshot, Run, Log, Artifact, Cloud Sync에 저장하지 않는다.
 * 모든 Local System Action은 Rust Tool Gateway를 통과한다.
 * Policy Engine의 DENY를 하위 계층에서 우회하지 않는다.
-* Provider Request도 Network / External Data Policy 대상이다.
+* 도구 허가(1회·Run 동안·Workflow)의 판정 기준은 Rust가 가지며, 실행 기록의 승인 목록은 이력·표시용으로만 사용한다.
+* Provider Request도 외부 전송 전 검사(첫 범위: 공급자 주소 허용 목록, 앱에 등록된 키 값, 개인키·잘 알려진 토큰 모양 검출; 4단계 분류는 확장 범위) 대상이다.
 * Platform Adapter는 공통 Policy Decision을 집행하며 OS별로 정책 의미를 변경하지 않는다.
 
 ## 주요 기술 결정 요약
@@ -233,7 +234,7 @@ Windows와 macOS는 각각 CI Build / Test 경로를 유지한다. Release 단�
 * IPC: Tauri Command / Channel + Sidecar NDJSON
 * Workflow Source of Truth: Canonical Workflow Schema
 * Persistence: SQLite + Local File Storage
-* Secret: Tauri Stronghold
+* Secret: OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자, 개발용 CLI는 `.env` 유지)
 * Canvas: React Flow
 * Frontend State: Zustand
 * Validation: Zod

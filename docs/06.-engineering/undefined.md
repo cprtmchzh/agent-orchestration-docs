@@ -17,7 +17,7 @@ Agent Workspace는 **Local-first Desktop Application**을 기준으로 기술 �
 
 #### Core Stack
 
-<table><thead><tr><th width="210.421875">영역</th><th width="170.3984375">기술</th><th>역할</th></tr></thead><tbody><tr><td>Desktop Framework</td><td>Tauri 2</td><td>Windows / macOS Desktop Shell, Rust Core, Capability / Scope</td></tr><tr><td>Frontend</td><td>React</td><td>Desktop UI, Workflow Editor, Run / Result 화면</td></tr><tr><td>Language</td><td>TypeScript</td><td>Frontend 및 Node.js Runtime Sidecar / Application 계층</td></tr><tr><td>Local Core</td><td>Rust</td><td>Local Tool Gateway, Policy, Local Execution, Persistence Boundary</td></tr><tr><td>Platform Abstraction</td><td>UI / Rust Platform Adapter</td><td>Windows / macOS Desktop UX 및 OS Integration 분리</td></tr><tr><td>Workflow Runtime Host</td><td>Node.js Sidecar</td><td>UI와 분리된 장기 실행 Runtime Process</td></tr><tr><td>Workflow Runtime</td><td>Custom DAG Scheduler (TypeScript)</td><td>Graph 실행, Dependency, Parallel, 실패 격리, Retry, Checkpoint, HITL</td></tr><tr><td>Local DB</td><td>SQLite</td><td>Workflow / Run / NodeRun / Attempt 및 메타데이터 저장</td></tr><tr><td>File Storage</td><td>Local File System</td><td>Artifact, Import File, Large Output, Log</td></tr><tr><td>Secret Storage</td><td>Tauri Stronghold</td><td>API Key / Secret 로컬 암호화 저장</td></tr><tr><td>External Tool Interface</td><td>MCP / API Adapter</td><td>외부 Tool 및 Service 연결</td></tr></tbody></table>
+<table><thead><tr><th width="210.421875">영역</th><th width="170.3984375">기술</th><th>역할</th></tr></thead><tbody><tr><td>Desktop Framework</td><td>Tauri 2</td><td>Windows / macOS Desktop Shell, Rust Core, Capability / Scope</td></tr><tr><td>Frontend</td><td>React</td><td>Desktop UI, Workflow Editor, Run / Result 화면</td></tr><tr><td>Language</td><td>TypeScript</td><td>Frontend 및 Node.js Runtime Sidecar / Application 계층</td></tr><tr><td>Local Core</td><td>Rust</td><td>Local Tool Gateway, Policy, Local Execution, Persistence Boundary</td></tr><tr><td>Platform Abstraction</td><td>UI / Rust Platform Adapter</td><td>Windows / macOS Desktop UX 및 OS Integration 분리</td></tr><tr><td>Workflow Runtime Host</td><td>Node.js Sidecar</td><td>UI와 분리된 장기 실행 Runtime Process</td></tr><tr><td>Workflow Runtime</td><td>Custom DAG Scheduler (TypeScript)</td><td>Graph 실행, Dependency, Parallel, 실패 격리, Retry, Checkpoint, HITL</td></tr><tr><td>Local DB</td><td>SQLite</td><td>Workflow / Run / NodeRun / Attempt 및 메타데이터 저장</td></tr><tr><td>File Storage</td><td>Local File System</td><td>Artifact, Import File, Large Output, Log</td></tr><tr><td>Secret Storage</td><td>OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)</td><td>Rust 기반 API Key / Secret 로컬 보안 저장 (개발용 CLI는 .env 유지)</td></tr><tr><td>External Tool Interface</td><td>MCP / API Adapter</td><td>외부 Tool 및 Service 연결</td></tr></tbody></table>
 
 #### Desktop Framework
 
@@ -127,6 +127,8 @@ Rust Core를 통과하는 대표 작업:
 * Secret / API Key
 * Local Persistence
 
+첫 범위(MVP)에서는 계획별 작업 폴더에 대한 파일 도구와 Secret·Local Persistence를 중심으로 연결하며, Shell / CLI는 OS 샌드박스 또는 격리 실행 환경 확보 후, Local Browser Automation은 내부망 접근·세션 격리 설계 후 확장 범위에서 연다.
+
 #### Provider Integration
 
 Provider는 공통 Adapter를 통해 연결한다.
@@ -156,7 +158,7 @@ Tool Adapter
 └─ Browser Tool
 ```
 
-Local Tool은 Rust Core를 통과하며, MCP와 Remote API는 Adapter를 통해 연결한다.
+Local Tool은 Rust Core를 통과하며, MCP와 Remote API는 Adapter를 통해 연결한다. 첫 범위(MVP)의 Local Tool은 계획별 작업 폴더 내 파일 도구 중심이며, Shell 도구는 OS 샌드박스 또는 격리 실행 환경 확보 후, Browser 도구는 내부망 접근·세션 격리 설계 후 확장 범위에서 연다.
 
 Tool 실행에는 Capability, Scope, Risk / Approval 정책을 적용한다.
 
@@ -193,9 +195,9 @@ SQLite는 MVP의 기본 Local Database다.
 
 #### Secret Storage
 
-**Tauri Stronghold**
+**OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)**
 
-API Key와 Secret은 **Tauri Stronghold**를 사용해 로컬에 저장한다.
+API Key와 Secret은 **OS 보안 저장소(macOS 키체인, Windows 자격 증명 관리자)**에 저장하고 Rust가 읽고 쓴다. 개발용 CLI에서는 `.env`를 계속 사용한다.
 
 ```
 Provider Config
@@ -204,7 +206,7 @@ secret_ref
      ↓
 Rust Secret Manager
      ↓
-Tauri Stronghold
+OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)
 ```
 
 Workflow, Run, Log, Artifact, Cloud Sync에는 Secret 원문을 저장하지 않는다.
@@ -264,7 +266,7 @@ Linux는 기술적으로 확장 가능하도록 경계를 유지하되 MVP 공�
 
 아래 항목은 핵심 아키텍처가 아니라 구현 편의성을 위한 **교체 가능한 기본 선택**으로 사용한다.
 
-<table><thead><tr><th width="210.2578125">영역</th><th width="260.10546875">기본 선택</th><th>용도</th></tr></thead><tbody><tr><td>Package Manager / Workspace</td><td>pnpm Workspace</td><td>Frontend, Runtime, Shared Package 관리</td></tr><tr><td>Frontend Build</td><td>Vite</td><td>React 개발 / Build</td></tr><tr><td>Workflow Canvas</td><td>@xyflow/react</td><td>Node / Edge 기반 Workflow Editor</td></tr><tr><td>Frontend State</td><td>Zustand</td><td>Editor / Runtime UI State</td></tr><tr><td>Schema / Validation</td><td>Zod 4</td><td>Canonical Schema, IPC, Runtime Event 검증</td></tr><tr><td>JS/TS Unit Test</td><td>Vitest</td><td>Frontend / Runtime 단위 테스트</td></tr><tr><td>React Component Test</td><td>Testing Library</td><td>UI Component / Interaction 테스트</td></tr><tr><td>Desktop E2E</td><td>WebdriverIO + Tauri Service</td><td>실제 Tauri App E2E</td></tr><tr><td>JS/TS Lint</td><td>ESLint</td><td>TypeScript / React 정적 검사</td></tr><tr><td>Format</td><td>Prettier</td><td>코드 포맷 통일</td></tr><tr><td>Node Runtime Log</td><td>Pino</td><td>Sidecar 구조화 로그</td></tr><tr><td>Rust SQLite</td><td>rusqlite</td><td>Rust Core의 SQLite 접근</td></tr><tr><td>DB Migration</td><td>rusqlite_migration</td><td>SQLite Schema Migration</td></tr><tr><td>Rust Serialization</td><td>serde + serde_json</td><td>IPC / Persistence JSON 변환</td></tr><tr><td>Rust Async</td><td>Tokio</td><td>Sidecar I/O 및 비동기 작업</td></tr><tr><td>Rust Error</td><td>thiserror + anyhow</td><td>Domain Error / Application Error</td></tr><tr><td>Rust Logging</td><td>tracing + tracing-subscriber</td><td>구조화 Event / Span Logging</td></tr><tr><td>Sidecar Process</td><td>tauri-plugin-shell</td><td>Node.js Sidecar 실행 및 stdin/stdout</td></tr><tr><td>Secret Storage</td><td>tauri-plugin-stronghold</td><td>API Key / Secret 보관</td></tr><tr><td>CI</td><td>GitHub Actions</td><td>Build / Test / Lint</td></tr><tr><td>Desktop Packaging</td><td>Tauri Bundler</td><td>Windows / macOS Packaging</td></tr></tbody></table>
+<table><thead><tr><th width="210.2578125">영역</th><th width="260.10546875">기본 선택</th><th>용도</th></tr></thead><tbody><tr><td>Package Manager / Workspace</td><td>pnpm Workspace</td><td>Frontend, Runtime, Shared Package 관리</td></tr><tr><td>Frontend Build</td><td>Vite</td><td>React 개발 / Build</td></tr><tr><td>Workflow Canvas</td><td>@xyflow/react</td><td>Node / Edge 기반 Workflow Editor</td></tr><tr><td>Frontend State</td><td>Zustand</td><td>Editor / Runtime UI State</td></tr><tr><td>Schema / Validation</td><td>Zod 4</td><td>Canonical Schema, IPC, Runtime Event 검증</td></tr><tr><td>JS/TS Unit Test</td><td>Vitest</td><td>Frontend / Runtime 단위 테스트</td></tr><tr><td>React Component Test</td><td>Testing Library</td><td>UI Component / Interaction 테스트</td></tr><tr><td>Desktop E2E</td><td>WebdriverIO + Tauri Service</td><td>실제 Tauri App E2E</td></tr><tr><td>JS/TS Lint</td><td>ESLint</td><td>TypeScript / React 정적 검사</td></tr><tr><td>Format</td><td>Prettier</td><td>코드 포맷 통일</td></tr><tr><td>Node Runtime Log</td><td>Pino</td><td>Sidecar 구조화 로그</td></tr><tr><td>Rust SQLite</td><td>rusqlite</td><td>Rust Core의 SQLite 접근</td></tr><tr><td>DB Migration</td><td>rusqlite_migration</td><td>SQLite Schema Migration</td></tr><tr><td>Rust Serialization</td><td>serde + serde_json</td><td>IPC / Persistence JSON 변환</td></tr><tr><td>Rust Async</td><td>Tokio</td><td>Sidecar I/O 및 비동기 작업</td></tr><tr><td>Rust Error</td><td>thiserror + anyhow</td><td>Domain Error / Application Error</td></tr><tr><td>Rust Logging</td><td>tracing + tracing-subscriber</td><td>구조화 Event / Span Logging</td></tr><tr><td>Sidecar Process</td><td>tauri-plugin-shell</td><td>Node.js Sidecar 실행 및 stdin/stdout</td></tr><tr><td>Secret Storage</td><td>OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)</td><td>Rust를 통한 API Key / Secret 보관 (개발용 CLI는 .env 유지)</td></tr><tr><td>CI</td><td>GitHub Actions</td><td>Build / Test / Lint</td></tr><tr><td>Desktop Packaging</td><td>Tauri Bundler</td><td>Windows / macOS Packaging</td></tr></tbody></table>
 
 #### 적용 원칙
 
@@ -303,22 +305,22 @@ Custom DAG Scheduler Runtime
    ↓
 Provider Adapter
    ↓
-secret_ref 요청
+secret_ref 요청 (상주 Sidecar 도입 후; 현재는 Runtime 실행 시 허용 목록 환경 변수 전달)
    ↓
 Rust Secret Manager
    ↓
-Tauri Stronghold
+OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)
    ↓
-요청 시 Credential 일시 사용
+Credential 사용 (상주 Sidecar 도입 후에는 요청 시 일시 사용)
    ↓
 Provider API
 ```
 
 * Provider SDK는 Sidecar 내부 Adapter에 둔다.
-* API Key / Secret의 영구 저장 위치는 Tauri Stronghold다.
-* Workflow / Run / Checkpoint / Log에는 `secret_ref`만 저장한다.
-* Secret 원문은 Provider 요청에 필요한 범위에서만 일시 사용한다.
-* Provider Request는 Network / External Data Policy의 적용 대상이다.
+* API Key / Secret의 영구 저장 위치는 OS 보안 저장소(macOS 키체인, Windows 자격 증명 관리자)이며 Rust가 읽고 쓴다. 개발용 CLI는 `.env`를 계속 사용한다.
+* Workflow / Run / Checkpoint / Log / Artifact에는 `secret_ref`만 저장한다.
+* 현재(단발 실행 경로)는 Rust가 Runtime을 띄울 때 허용 목록으로 좁힌 환경 변수로 키를 넘기며, 상주 Sidecar 도입 후에는 요청할 때마다 Rust에서 받아 쓰는 방식으로 전환한다.
+* Provider Request는 외부 전송 전 검사(첫 범위: 공급자 주소 허용 목록, 앱에 등록된 키 값, 개인키·잘 알려진 토큰 모양 검출; 4단계 데이터 분류는 확장 범위)의 적용 대상이다.
 
 ### 확정 / 후속 결정 구분
 
@@ -331,7 +333,7 @@ Provider API
 * Custom DAG Scheduler Runtime
 * SQLite
 * Local File Storage
-* Tauri Stronghold
+* OS 보안 저장소 (macOS 키체인 / Windows 자격 증명 관리자)
 * Provider Adapter
 * Tool Adapter
 * MCP / External API Integration

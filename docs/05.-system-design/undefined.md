@@ -152,7 +152,7 @@ Node.js Workflow Runtime (DAG Scheduler)
       Rust Local Persistence Service
 ```
 
-Agent Runtime이 로컬 File System이나 Shell에 직접 접근하지 않도록 한다.
+Agent Runtime이 로컬 File System이나 Shell에 직접 접근하지 않도록 한다. 첫 범위(MVP)에서는 계획별 작업 폴더에 대한 파일 도구와 Secret·Local Persistence를 중심으로 연결하며, Shell / CLI 실행은 OS 샌드박스 또는 격리 실행 환경 확보 후, Local Browser Automation은 내부망 접근·세션 격리 설계 후 확장 범위에서 연다.
 
 ### Platform Abstraction
 
@@ -174,7 +174,7 @@ Shared Product / Runtime
 Platform Adapter는 OS 차이를 흡수하는 경계다.
 
 * UI Platform Adapter: Window Chrome, Shortcut, Menu, Native Desktop Interaction
-* Rust Platform Adapter: File / Process / OS API, Local Executor, Sandbox Enforcement, Platform Integration
+* Rust Platform Adapter: File / Process / OS API, Local Executor, 앱 수준 작업 폴더 경로 제한 (향후 OS Sandbox Enforcement 확장), Platform Integration
 
 Canonical Workflow와 Runtime Contract는 OS에 종속되지 않는다. 공통 Policy Engine이 동일한 정책 의미를 유지하고, 실제 OS별 집행 방식만 Platform Adapter가 담당한다.
 
@@ -288,12 +288,16 @@ Cloud는 MVP의 필수 Workflow Runtime으로 사용하지 않는다.
 * SQLite
 * Local File Storage
 * Local-first Workflow Execution
-* Permission / Approval / Sandbox 기본 구조
+* Permission / Approval / 앱 수준 작업 폴더 경로 제한 기본 구조 (계획별 작업 폴더 및 파일 도구 중심)
 * Windows / macOS 공식 지원
 * UI / Rust Platform Adapter
 
 #### Expansion
 
+* Runtime 프로세스 OS Sandbox (Windows / macOS OS 수준 격리)
+* Shell 도구 (OS Sandbox 또는 격리 실행 환경 확보 후 개방)
+* Browser 도구 (내부망 접근·세션 격리 설계 후 개방)
+* 사용자 지정 작업 폴더 Scope 확장
 * Central Cloud
 * Account / Identity
 * Multi-device Sync
