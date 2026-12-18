@@ -92,7 +92,7 @@ Retry, Attempt, Resume, Partial Re-run의 의미는 Core 정의를 그대로 사
 Engineering 구현에서는 다음 원칙을 적용한다.
 
 * 일시적 API 오류(429·5xx) 자동 Retry와 같은 Run 안의 Work Step 재실행은 동일 NodeRun에 새 Attempt를 생성해 기록한다(출력 계약 위반은 자동 Retry하지 않는다).
-* 사용자 Retry·Resume·Partial Re-run은 기존 Run을 수정하지 않고 새 Run(parent_run_id 참조)을 생성하며, 다시 실행하는 노드의 Attempt sequence는 원본 기록에서 이어 센다.
+* 사용자 Retry·Resume·Partial Re-run과 현재 단계의 승인 대기 이후 재개는 기존 Run을 수정하지 않고 새 Run(parent_run_id 참조)을 생성하며, 다시 실행하는 노드의 Attempt sequence는 원본 기록에서 이어 센다(상주 Sidecar 도입 후 같은 Run 안에서 승인을 기다리는 방식을 추가한다).
 * Checkpoint는 Node 완료, Approval 진입 등 안정된 실행 경계에서 저장한다.
 * Token Stream / UI Progress마다 Checkpoint를 생성하지 않는다.
 * Crash Recovery에서 결과가 불확실한 Mutating Action은 자동 재실행하지 않는다.

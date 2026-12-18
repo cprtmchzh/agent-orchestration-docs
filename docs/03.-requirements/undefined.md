@@ -36,7 +36,7 @@ Agent Workspace의 기능 요구사항은 사용자가 **업무를 시작하고,
 
 ### Approval 및 사용자 개입
 
-<table><thead><tr><th width="120.84765625">ID</th><th width="176.6796875">요구사항</th><th>정의</th></tr></thead><tbody><tr><td><strong>FR-HITL-01</strong></td><td>Approval</td><td>메시지 전송, 파일 덮어쓰기·삭제, 외부 데이터 전달, 민감 권한, 고비용 작업 등 사용자 승인이 필요한 행동은 실행 전에 Approval을 요청할 수 있어야 한다. 사용자는 행동과 영향을 확인하고 승인 또는 거부할 수 있어야 한다.</td></tr><tr><td><strong>FR-HITL-02</strong></td><td>독립 Branch 실행 유지</td><td>특정 Branch가 Approval을 기다리는 동안 해당 Branch와 Dependency가 없는 다른 Branch는 계속 실행할 수 있어야 한다.</td></tr></tbody></table>
+<table><thead><tr><th width="120.84765625">ID</th><th width="176.6796875">요구사항</th><th>정의</th></tr></thead><tbody><tr><td><strong>FR-HITL-01</strong></td><td>Approval</td><td>사용자 승인이 필요한 작업은 실행 전에 Approval을 요청할 수 있어야 하며, 사용자는 내용과 영향을 확인하고 승인 또는 거부할 수 있어야 한다. 현재 단계에서는 사용자가 요청에 개입(확인받고 진행)을 명시한 경우에만 계획 생성기가 Step 실행 전 승인 지점을 붙이며, 메시지 전송·파일 덮어쓰기·삭제·외부 데이터 전달·민감 권한·고비용 작업처럼 위험을 시스템이 감지해 묻는 방식(Risk-based)과 도구 승인(정책 ASK)은 정책 엔진·도구 승인 작업에서 다룬다. 승인 시 해당 Step을 실행하고, 거부 시 해당 Step만 제외하고 확보된 결과로 계속 진행하되 최종 검토까지 도달할 수 없으면 Run을 종료한다. 같은 실행 사슬에서는 한 Step에 한 번만 승인을 묻고(자동 수정으로 다시 실행할 때는 다시 묻지 않음), 입력이 바뀌는 재실행에서는 다시 묻는다. 승인하면서 고칠 점을 적는 수정 요청은 이번 범위에 넣지 않으며, 같은 승인 대기에 두 번째 결정이 오면 거부한다.</td></tr><tr><td><strong>FR-HITL-02</strong></td><td>독립 Branch 실행 유지</td><td>특정 Branch가 Approval을 기다리는 동안 해당 Branch와 Dependency가 없는 다른 Branch는 멈추지 않고 끝까지 실행해야 한다. 현재 단계에서는 승인이 필요한 Step 앞에서 독립 Branch가 모두 완료된 뒤 Run을 승인 대기 상태로 기록하고 종료하며, 승인하면 그 기록을 이어받는 새 Run이 남은 Step을 실행한다(원래 Run 기록은 변경하지 않음). 상주 Sidecar가 도입된 이후에는 같은 Run 안에서 대기하는 방식을 추가한다.</td></tr></tbody></table>
 
 ### 오류 처리 및 실행 복구
 

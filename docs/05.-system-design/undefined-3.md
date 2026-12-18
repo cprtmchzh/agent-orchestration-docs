@@ -142,9 +142,9 @@ Tool Approval
 = 특정 위험 행동의 실행 허가
 ```
 
-기본 HITL 정책은 Risk-based로 둔다.
+장기적인 기본 HITL 정책은 Risk-based로 두되, 현재 단계에서는 사용자가 요청에 개입(확인받고 진행)을 명시한 경우에만 계획 생성기가 Step 실행 전 승인 지점을 붙인다. 위험을 시스템이 감지해 묻는 Risk-based 개입과 도구 승인(정책 ASK)은 정책 엔진·도구 승인 작업에서 다루며, 현재 단계에서는 대기 상태(`WAITING_APPROVAL`)와 승인 기록 이름만 함께 쓸 수 있도록 자리를 둔다.
 
-승인 범위는 다음 수준을 지원할 수 있다.
+장기적인 승인 범위는 다음 4단계를 지원할 수 있다.
 
 ```
 이번 1회만 허용
@@ -153,9 +153,9 @@ Tool Approval
 거부
 ```
 
-High Risk Action은 지속 허용 범위를 제한하고 기본적으로 1회 승인 중심으로 처리한다.
+High Risk Action은 지속 허용 범위를 제한하고 기본적으로 1회 승인 중심으로 처리한다. 현재 단계의 Step 실행 전 승인에서는 같은 실행 사슬 동안 해당 Step 허용과 거부만 우선 적용하며(같은 실행 사슬에서는 한 Step에 한 번만 묻고 자동 수정으로 다시 실행할 때는 다시 묻지 않으며, 입력이 바뀌는 재실행에서는 다시 묻는다), 승인 시 수정 요청은 넣지 않고 같은 승인 대기에 대한 두 번째 결정은 거부한다. 1회·Run·Workflow 단위의 세분화된 승인 범위는 정책 엔진·도구 승인 작업에서 확장한다.
 
-Approval UI에는 최소 다음 정보를 표시한다.
+도구 승인 도입 시 Approval UI에는 최소 다음 정보를 표시한다.
 
 * Tool
 * Action
@@ -298,7 +298,7 @@ SecurityEvent
 └─ reason_code
 ```
 
-Secret 원문, 파일 전체 내용, 민감 Request Body는 Security Audit Log에 기록하지 않는다.
+Secret 원문, 파일 전체 내용, 민감 Request Body는 Security Audit Log에 기록하지 않는다. 현재 단계의 Step 실행 전 승인에서는 승인자를 기록하지 않고 결정과 시각만 실행 기록에 남기며, Security Audit Log는 정책 엔진·도구 승인 작업에서 함께 도입한다.
 
 ### Security Policy Layer
 
@@ -368,7 +368,7 @@ DENY
 → 즉시 차단
 ```
 
-보안 차단은 해당 NodeRun에서 처리하고 이후 Dependency를 평가한다. `Partial Input`을 허용하지 않는 후속 Step은 `BLOCKED`로 처리한다. 실패로 끝난 실행에서 사용자가 해당 실패 Step을 제외하고 확보된 결과로 계속 실행할 때, 중간 Step이 `BLOCKED`로 막히더라도 그 뒤 Step이 `Partial Input`을 허용하고 받을 입력이 하나라도 남아 있으면 빠진 입력을 비운 채 실행한다. 다만 제외했을 때 최종 검토까지 도달할 수 없는 경우는 실행 전에 알리고 허용하지 않는다.
+위 정책 `ASK`에 따른 도구 승인은 정책 엔진·도구 승인 작업 범위에서 다루며, 현재 단계의 Step 실행 전 승인과 동일한 `WAITING_APPROVAL` 대기 상태 및 승인 기록 구조를 공유하도록 자리를 둔다. 보안 차단은 해당 NodeRun에서 처리하고 이후 Dependency를 평가한다. `Partial Input`을 허용하지 않는 후속 Step은 `BLOCKED`로 처리한다. 실패로 끝난 실행에서 사용자가 해당 실패 Step을 제외하고 확보된 결과로 계속 실행할 때, 중간 Step이 `BLOCKED`로 막히더라도 그 뒤 Step이 `Partial Input`을 허용하고 받을 입력이 하나라도 남아 있으면 빠진 입력을 비운 채 실행한다. 다만 제외했을 때 최종 검토까지 도달할 수 없는 경우는 실행 전에 알리고 허용하지 않는다.
 
 ```
 Security Block
