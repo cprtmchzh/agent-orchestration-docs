@@ -109,7 +109,7 @@ Runtime 검증은 단순한 정상 실행보다 **실패·중단·병렬 실행�
 
 > 병렬 실행 중 하나의 Work Step이 실패하더라도 독립 Branch는 정상적으로 실행되고, 실패 Step을 Retry한 뒤 의존 관계가 충족되면 후속 Fan-in이 정상적으로 이어져야 한다.
 
-자동 Retry는 동일 NodeRun에 새로운 Attempt로 기록되는지, 사용자 Retry·Resume·Partial Re-run은 이전 Run을 변경하지 않고 새로운 Run과 재사용 관계를 생성하며 Attempt 순번(`sequence`)을 이어가는지 확인한다.
+자동 Retry는 동일 NodeRun에 새로운 Attempt로 기록되는지, 사용자 Retry·Resume·Partial Re-run 및 현재 단계의 승인 대기 이후 재개는 이전 Run을 변경하지 않고 새로운 Run과 재사용 관계를 생성하며 Attempt 순번(`sequence`)을 이어가는지 확인한다. 또한 승인 대기 중 독립 Branch가 끝까지 실행되는지, 거절 시 해당 Step만 제외하고 확보된 결과로 계속(최종 검토 도달 불가 시 Run 종료)되는지, 같은 실행 사슬에서 자동 수정 시 재승인을 묻지 않고 입력이 바뀌는 재실행에서는 다시 묻는지, 중복 결정이 거부되는지를 확인한다(상주 Sidecar 도입 후 같은 Run 내 대기 검증을 추가).
 
 ***
 

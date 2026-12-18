@@ -140,6 +140,8 @@ Dependency 미충족
 
 `FAILED`는 실행을 시도한 뒤 실패한 상태이고, `BLOCKED`는 선행 실패 또는 Dependency 때문에 실행되지 못한 상태다.
 
+장기적으로는 상주 Sidecar 위에서 같은 Run(`RUNNING`) 안에서 `WAITING_APPROVAL`로 대기했다가 이어서 실행하는 방식을 함께 지원한다. 현재 단계의 Step 실행 전 승인에서는 승인 지점 Step이 실행할 준비가 되면 실행하지 않고 `NodeRun`을 `WAITING_APPROVAL`로 둔다(실행 Slot을 점유하지 않음). 승인과 관계없는 독립 Branch는 멈추지 않고 끝까지 실행하며, 더 실행할 Step이 없을 때 Run을 `WAITING_APPROVAL`로 기록하고 종료한다. 사용자가 승인하면 원래 Run 기록은 바꾸지 않고 그 기록을 이어받는 새 Run(`parent_run_id`로 원본 참조)이 나머지를 실행한다. 거절 시에는 해당 Step만 `SKIPPED`로 제외하고 확보된 결과로 계속 진행하며, 최종 검토까지 도달할 수 없으면 Run을 종료(`CANCELLED`)한다. 같은 실행 사슬에서는 한 Step에 한 번만 승인을 묻고(자동 수정으로 다시 실행할 때는 다시 묻지 않음), 입력이 바뀌는 재실행에서는 다시 묻는다. 승인하면서 고칠 점을 적는 수정 요청은 이번 범위에 넣지 않으며, 같은 승인 대기 Run에 두 번째 결정이 오면 거부한다. 도구 승인(정책 ASK)은 이번 범위가 아니며, 정책 엔진·도구 승인 작업에서 동일한 `WAITING_APPROVAL` 상태와 승인 기록 구조를 공유하도록 자리를 둔다.
+
 UI 상태는 다음 수준으로 단순화한다.
 
 ```
@@ -152,7 +154,7 @@ Skipped
 Cancelled
 ```
 
-선행 실패로 실행되지 못한 내부 `BLOCKED` 상태는 UI에서 `Skipped` 배지와 선행 실패 사유 문구로 표시해 직접 실패(`Failed`) 및 취소로 인한 `Skipped`와 구분한다.
+선행 실패로 실행되지 못한 내부 `BLOCKED` 상태는 UI에서 `Skipped` 배지와 선행 실패 사유 문구로 표시해 직접 실패(`Failed`) 및 취소로 인한 `Skipped`와 구분한다. 승인을 기다리는 내부 `WAITING_APPROVAL` 상태는 UI에서 `Attention` 상태에 승인 사유를 함께 표시해 다른 확인 필요 상태와 구분한다.
 
 ### Run Snapshot과 Checkpoint
 
@@ -173,7 +175,7 @@ Run #2 Snapshot
 A → B → D → C
 ```
 
-Checkpoint는 완료된 Node, 대기 상태 등 복구에 필요한 실행 상태를 저장하여 앱 종료나 중단 이후 이어서 실행할 수 있게 한다. Resume 시 기존 Run을 수정하지 않고 새 Run(`parent_run_id`로 원본 참조)을 생성하며, 원래 완료된 Node의 출력은 노드 ID 기준으로 재사용한다.
+Checkpoint는 완료된 Node, 대기 상태 등 복구에 필요한 실행 상태를 저장하여 앱 종료나 중단 이후 이어서 실행할 수 있게 한다. Resume 및 현재 단계의 승인 대기 이후 재개 시 기존 Run을 수정하지 않고 새 Run(`parent_run_id`로 원본 참조)을 생성하며, 원래 완료된 Node의 출력은 노드 ID 기준으로 재사용한다.
 
 ### Retry와 Attempt
 

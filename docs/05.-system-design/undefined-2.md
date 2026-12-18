@@ -154,7 +154,7 @@ Run
 └─ sources[]
 ```
 
-`parent_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행에서 원본 Run을 추적할 때 사용한다.
+`parent_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행, 그리고 현재 단계의 승인 대기 이후 재개에서 원본 Run을 추적할 때 사용한다. 현재 단계의 승인 기록에는 승인자를 남기지 않고 결정과 시각만 실행 기록에 저장하며, 추후 도구 승인(정책 ASK)과 같은 기록 이름을 공유할 수 있도록 자리를 둔다(Security Audit Log는 정책 엔진·도구 승인 작업에서 도입).
 
 #### NodeRun
 
@@ -174,7 +174,7 @@ NodeRun
 └─ completed_at
 ```
 
-`reused_from_node_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행에서 이전 결과의 출처를 추적한다.
+`reused_from_node_run_id`는 Partial Re-run, 사용자 Retry, Resume, 확보된 결과로 계속 실행, 승인 대기 이후 재개에서 이전 결과의 출처를 추적한다.
 
 #### Attempt
 

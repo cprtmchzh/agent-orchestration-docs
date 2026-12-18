@@ -108,8 +108,8 @@ Core Product 위에 고급 실행 제어, 복구, 보안 기능을 통합하여 
 
 * Execution Auto / Model / Agent
 * Model / Agent / Tool 직접 선택
-* HITL Policy
-* Approval
+* HITL Policy (현재 단계는 요청에 개입을 명시한 Step 실행 전 승인 우선, Risk-based 개입은 Security 단계에서 확장)
+* Approval (Step 실행 전 승인: 승인 대기 기록 후 새 Run으로 이어서 실행, 상주 Sidecar 도입 후 같은 Run 내 대기 추가)
 * Partial Input
 
 #### Runtime Reliability
@@ -135,11 +135,11 @@ Core Product 위에 고급 실행 제어, 복구, 보안 기능을 통합하여 
 * Rust Tool Gateway
 * Deterministic Policy Engine
 * Capability / Scope / Risk
-* Permission / Approval
+* Permission / Approval (도구 승인·정책 ASK, Risk-based 개입, 4단계 승인 범위 확장; Step 승인과 대기 상태·기록 구조 공유)
 * Secret 관리
 * Workspace Sandbox
 * External Data Policy
-* Security Audit
+* Security Audit (정책 판단·도구 승인 감사 로그; 현재 Step 승인 단계에서는 승인자 없이 결정·시각만 실행 기록에 저장)
 
 **완료 기준**
 
