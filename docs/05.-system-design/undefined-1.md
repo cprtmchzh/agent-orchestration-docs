@@ -154,7 +154,7 @@ Skipped
 Cancelled
 ```
 
-선행 실패로 실행되지 못한 내부 `BLOCKED` 상태는 UI에서 `Skipped` 배지와 선행 실패 사유 문구로 표시해 직접 실패(`Failed`) 및 취소로 인한 `Skipped`와 구분한다. 승인을 기다리는 내부 `WAITING_APPROVAL` 상태는 UI에서 `Attention` 상태에 승인 사유를 함께 표시해 다른 확인 필요 상태와 구분한다.
+선행 실패로 실행되지 못한 내부 `BLOCKED` 상태는 UI에서 `Skipped` 배지와 선행 실패 사유 문구로 표시해 직접 실패(`Failed`) 및 취소로 인한 `Skipped`와 구분한다. 승인을 기다리는 내부 `WAITING_APPROVAL` 상태는 UI에서 `Attention`에 속하되, 배지 문구와 아이콘을 「승인 대기」로 나누고 승인 사유를 함께 표시해 다른 확인 필요 상태와 구분한다.
 
 ### Run Snapshot과 Checkpoint
 

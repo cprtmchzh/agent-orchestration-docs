@@ -217,6 +217,8 @@ flowchart LR
 * `– Skipped`
 * `⊘ Cancelled`
 
+이 가운데 사용자의 승인을 기다리는 단계(`WAITING_APPROVAL`)는 `! Attention`에 속하지만 「승인 대기」 문구와 전용 아이콘으로 구분해 표시한다.
+
 #### Approval과 오류 처리
 
 메일 전송, 파일 덮어쓰기, 외부 서비스로 데이터 전달처럼 사용자 확인이 필요한 행동에는 Approval을 요청할 수 있다.
